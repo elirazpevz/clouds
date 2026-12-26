@@ -38,6 +38,19 @@ describe("AureliaAppInner", () => {
         return jsonResponse(MOCK_CATALOG);
       }
 
+      if (url === "/api/observatory/state" && method === "GET") {
+        return jsonResponse({
+          chapters: [],
+          total_levels: 11,
+          completed_levels: 0,
+          total_stars: 0,
+          max_stars: 33,
+          endless_unlocked: false,
+          endless: { answered: 0, correct: 0, streak: 0, best_streak: 0, accuracy_pct: 0 },
+          all_clouds: [],
+        });
+      }
+
       if (url.startsWith("/api/photos/upload") && method === "POST") {
         const createdPhoto: SkyPhoto = {
           ...MOCK_PHOTOS[0],
@@ -142,7 +155,6 @@ describe("AureliaAppInner", () => {
     );
 
     expect(await screen.findByText("Apricot Evening Drift")).toBeInTheDocument();
-    expect(screen.getByText("3 skies")).toBeInTheDocument();
 
     const photosCall = fetchMock.mock.calls.find(([url]) => String(url).startsWith("/api/photos"));
     expect(photosCall).toBeTruthy();
@@ -241,16 +253,6 @@ describe("AureliaAppInner", () => {
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         expect.stringContaining("color_mood=golden_peach"),
-        expect.anything()
-      );
-    });
-
-    // Filter by search
-    const searchInput = screen.getByPlaceholderText(/search skies, moods, clouds/i);
-    await user.type(searchInput, "Apricot");
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining("q=Apricot"),
         expect.anything()
       );
     });
@@ -448,6 +450,26 @@ describe("AureliaAppInner", () => {
     await user.click(await screen.findByRole("button", { name: "Delete Sky" }));
     expect(await screen.findByText("Sky photo removed.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Photo title")).not.toBeInTheDocument();
-    expect(screen.getByText("2 skies")).toBeInTheDocument();
+    expect(screen.queryByText("Apricot Evening Drift")).not.toBeInTheDocument();
+  });
+
+  it("switches smoothly between Sky Journal and Observatory", async () => {
+    const user = userEvent.setup();
+    render(
+      <AureliaAppInner clerkEnabled={true} signedIn={true} getToken={async () => "test-token"} />
+    );
+    await screen.findByText("Apricot Evening Drift");
+
+    expect(screen.getByRole("button", { name: /upload skies/i })).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/search skies/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Observatory/i }));
+    expect(await screen.findByText("A calm journey to read the sky")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /upload skies/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Sky Journal" }));
+    expect(await screen.findByText("Apricot Evening Drift")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /upload skies/i })).toBeInTheDocument();
   });
 });

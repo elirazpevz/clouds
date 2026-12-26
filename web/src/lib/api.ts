@@ -1,4 +1,11 @@
-import type { CatalogResponse, SkyPhoto } from "./types";
+import type {
+  CatalogResponse,
+  EndlessQuestion,
+  LevelCompleteResponse,
+  ObservatorySession,
+  ObservatoryState,
+  SkyPhoto,
+} from "./types";
 
 export type TokenGetter = () => Promise<string | null>;
 
@@ -109,4 +116,79 @@ export async function deletePhoto(getToken: TokenGetter, id: string): Promise<vo
     method: "DELETE",
   });
   if (!res.ok) throw new Error("Delete failed");
+}
+
+export async function fetchObservatoryState(getToken: TokenGetter): Promise<ObservatoryState> {
+  const res = await authedFetch("/api/observatory/state", getToken);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Failed to load Observatory" }));
+    throw new Error(err.error || "Failed to load Observatory");
+  }
+  return res.json();
+}
+
+export async function startObservatoryLevel(
+  getToken: TokenGetter,
+  levelId: string
+): Promise<ObservatorySession> {
+  const res = await authedFetch(
+    `/api/observatory/levels/${encodeURIComponent(levelId)}/session`,
+    getToken,
+    { method: "POST" }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Could not start level" }));
+    throw new Error(err.error || "Could not start level");
+  }
+  return res.json();
+}
+
+export async function completeObservatoryLevel(
+  getToken: TokenGetter,
+  levelId: string,
+  payload: { score: number; total: number; results: { cloud_id: number; correct: boolean }[] }
+): Promise<LevelCompleteResponse> {
+  const res = await authedFetch(
+    `/api/observatory/levels/${encodeURIComponent(levelId)}/complete`,
+    getToken,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Could not save progress" }));
+    throw new Error(err.error || "Could not save progress");
+  }
+  return res.json();
+}
+
+export async function fetchEndlessQuestion(
+  getToken: TokenGetter,
+  excludeIds: string[] = []
+): Promise<EndlessQuestion> {
+  const qs = excludeIds.length > 0 ? `?exclude=${encodeURIComponent(excludeIds.join(","))}` : "";
+  const res = await authedFetch(`/api/observatory/endless/question${qs}`, getToken);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Could not load random sky" }));
+    throw new Error(err.error || "Could not load random sky");
+  }
+  return res.json();
+}
+
+export async function submitEndlessAnswer(
+  getToken: TokenGetter,
+  payload: { cloud_id: number; correct: boolean }
+): Promise<{ state: ObservatoryState }> {
+  const res = await authedFetch("/api/observatory/endless/answer", getToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Could not save answer" }));
+    throw new Error(err.error || "Could not save answer");
+  }
+  return res.json();
 }

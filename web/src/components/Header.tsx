@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { SignInButton, UserButton } from "@clerk/react";
-import type { SkyState } from "../lib/types";
+import type { AppSection, SkyState } from "../lib/types";
 
 interface Props {
-  totalSkies: number;
   skyState: SkyState | null;
   onSelectHour: (hour: number | null) => void;
-  onUploadClick: () => void;
-  uploading: boolean;
   clerkEnabled: boolean;
   signedIn: boolean;
+  activeSection?: AppSection;
+  onSectionChange?: (section: AppSection) => void;
 }
 
 const PRESETS: { label: string; value: number | "live" }[] = [
@@ -21,13 +20,12 @@ const PRESETS: { label: string; value: number | "live" }[] = [
 ];
 
 export function Header({
-  totalSkies,
   skyState,
   onSelectHour,
-  onUploadClick,
-  uploading,
   clerkEnabled,
   signedIn,
+  activeSection = "journal",
+  onSectionChange,
 }: Props) {
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [activePreset, setActivePreset] = useState<string>("live");
@@ -84,6 +82,27 @@ export function Header({
       </div>
 
       <div className="header-actions">
+        {signedIn && onSectionChange && (
+          <nav className="section-switch" aria-label="Primary navigation">
+            <button
+              type="button"
+              className={`section-switch-btn ${activeSection === "journal" ? "active" : ""}`}
+              aria-current={activeSection === "journal" ? "page" : undefined}
+              onClick={() => onSectionChange("journal")}
+            >
+              Sky Journal
+            </button>
+            <button
+              type="button"
+              className={`section-switch-btn ${activeSection === "observatory" ? "active" : ""}`}
+              aria-current={activeSection === "observatory" ? "page" : undefined}
+              onClick={() => onSectionChange("observatory")}
+            >
+              <span aria-hidden="true">✦</span> Observatory
+            </button>
+          </nav>
+        )}
+
         <div className="sky-time-wrap" ref={wrapRef}>
           <button
             className="stat-pill sky-time-btn"
@@ -140,22 +159,6 @@ export function Header({
             </div>
           )}
         </div>
-
-        {signedIn && (
-          <>
-            <div className="stat-pill" title="Total sky photographs archived">
-              <span className="gold-dot" />
-              <span>{totalSkies} {totalSkies === 1 ? "sky" : "skies"}</span>
-            </div>
-            <button className="btn-gold" type="button" onClick={onUploadClick} disabled={uploading}>
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M10 13V4m0 0-3.5 3.5M10 4l3.5 3.5" />
-                <path d="M3.5 13.5v1.2A2.3 2.3 0 0 0 5.8 17h8.4a2.3 2.3 0 0 0 2.3-2.3v-1.2" />
-              </svg>
-              <span>{uploading ? "Uploading…" : "Upload Skies"}</span>
-            </button>
-          </>
-        )}
 
         {clerkEnabled && (
           <div className="clerk-user-wrap">

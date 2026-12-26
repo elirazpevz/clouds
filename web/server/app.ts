@@ -7,8 +7,17 @@ import sharp from "sharp";
 import { z } from "zod";
 import { CLOUD_BY_ID, CLOUD_CATALOG, COLOR_MOODS, EXCLUDED_MASK_IDS } from "./cloudCatalog.js";
 import { getPhotoRepo } from "./db/index.js";
+import { getObservatoryRepo } from "./db/observatoryRepo.js";
 import type { PhotoRecord } from "./db/schema.js";
 import { getAuthMode, requireAuth, type AppVariables } from "./middleware/auth.js";
+import {
+  ALL_LEVELS,
+  LEVEL_BY_ID,
+  buildObservatoryState,
+  generateEndlessQuestion,
+  generateLevelSession,
+  getDeckCardById,
+} from "./observatoryCurriculum.js";
 import { analyzeWithHfSpace, isHfConfigured } from "./services/hfClient.js";
 import { getMediaStorage } from "./services/storage.js";
 
@@ -359,4 +368,169 @@ app.delete("/api/photos/:id", requireAuth, async (c) => {
   if (!removed) return c.json({ error: "Photo not found" }, 404);
   await getMediaStorage().deleteObjects([removed.imageKey, removed.thumbKey, removed.maskKey]);
   return c.json({ deleted: true, id: removed.id });
+});
+
+// ---------------------------------------------------------------------------
+// Observatory (Educational Cloud Guessing Journey & Endless Sanctuary)
+// ---------------------------------------------------------------------------
+
+const completeLevelSchema = z.object({
+  score: z.number().int().min(0).max(20),
+  total: z.number().int().min(1).max(20),
+  results: z
+    .array(
+      z.object({
+        cloud_id: z.number().int().min(1).max(11),
+        correct: z.boolean(),
+      })
+    )
+    .default([]),
+});
+
+const endlessAnswerSchema = z.object({
+  cloud_id: z.number().int().min(1).max(11),
+  correct: z.boolean(),
+});
+
+app.get("/api/observatory/image/:cardId", async (c) => {
+  const card = getDeckCardById(c.req.param("cardId"));
+  if (!card) return c.json({ error: "Card not found" }, 404);
+
+  const buf = await getMediaStorage().getObject(card.key);
+  if (!buf) return c.json({ error: "Card image missing in storage" }, 404);
+
+  return new Response(new Uint8Array(buf), {
+    status: 200,
+    headers: {
+      "Content-Type": "image/jpeg",
+      "Cache-Control": "public, max-age=31536000, immutable",
+    },
+  });
+});
+
+app.get("/api/observatory/state", requireAuth, async (c) => {
+  const progress = await getObservatoryRepo().getByUser(c.get("userId"));
+  return c.json(buildObservatoryState(progress));
+});
+
+app.post("/api/observatory/levels/:levelId/session", requireAuth, async (c) => {
+  const levelId = c.req.param("levelId")!;
+  const level = LEVEL_BY_ID.get(levelId);
+  if (!level) return c.json({ error: "Level not found" }, 404);
+
+  const progress = await getObservatoryRepo().getByUser(c.get("userId"));
+  const state = buildObservatoryState(progress);
+  const flatLevel = state.chapters.flatMap((ch) => ch.levels).find((l) => l.id === levelId);
+  if (!flatLevel?.unlocked) {
+    return c.json({ error: "Complete the previous level first to unlock this horizon." }, 403);
+  }
+
+  const session = generateLevelSession(levelId);
+  if (!session) return c.json({ error: "Could not build level session" }, 500);
+  return c.json(session);
+});
+
+app.post("/api/observatory/levels/:levelId/complete", requireAuth, async (c) => {
+  const levelId = c.req.param("levelId")!;
+  const level = LEVEL_BY_ID.get(levelId);
+  if (!level) return c.json({ error: "Level not found" }, 404);
+
+  const body = await c.req.json().catch(() => ({}));
+  const parsed = completeLevelSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: "Invalid completion payload" }, 400);
+
+  const { score, total, results } = parsed.data;
+  const clampedScore = Math.min(score, total);
+  const stars =
+    clampedScore >= total ? 3 : clampedScore >= Math.max(level.passScore + 1, total - 1) ? 2 : clampedScore >= level.passScore ? 1 : 0;
+  const passed = stars >= 1;
+
+  const repo = getObservatoryRepo();
+  const progress = await repo.getByUser(c.get("userId"));
+  const prevState = buildObservatoryState(progress);
+  const wasCompleted = Boolean(progress.completedLevels[levelId]?.stars >= 1);
+
+  const nextMastery = { ...progress.cloudMastery };
+  for (const r of results) {
+    const key = String(r.cloud_id);
+    const curr = nextMastery[key] ?? { seen: 0, correct: 0 };
+    nextMastery[key] = {
+      seen: curr.seen + 1,
+      correct: curr.correct + (r.correct ? 1 : 0),
+    };
+  }
+
+  const nextCompleted = { ...progress.completedLevels };
+  if (passed) {
+    const existing = nextCompleted[levelId];
+    nextCompleted[levelId] = {
+      stars: Math.max(existing?.stars ?? 0, stars),
+      bestScore: Math.max(existing?.bestScore ?? 0, clampedScore),
+      total,
+      completedAt: new Date().toISOString(),
+    };
+  }
+
+  const updated = await repo.upsert({
+    ...progress,
+    completedLevels: nextCompleted,
+    cloudMastery: nextMastery,
+  });
+
+  const nextState = buildObservatoryState(updated);
+  const nextLevel = ALL_LEVELS.find((l) => l.order === level.order + 1);
+  const newlyUnlockedLevelId = passed && !wasCompleted && nextLevel ? nextLevel.id : null;
+  const unlockedEndless = !prevState.endless_unlocked && nextState.endless_unlocked;
+
+  return c.json({
+    passed,
+    stars,
+    newly_unlocked_level_id: newlyUnlockedLevelId,
+    unlocked_endless: unlockedEndless,
+    state: nextState,
+  });
+});
+
+app.get("/api/observatory/endless/question", requireAuth, async (c) => {
+  const progress = await getObservatoryRepo().getByUser(c.get("userId"));
+  const state = buildObservatoryState(progress);
+  if (!state.endless_unlocked) {
+    return c.json({ error: "Complete all 11 journey levels to unlock the Open Sky Sanctuary." }, 403);
+  }
+
+  const exclude = (c.req.query("exclude") || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  return c.json(generateEndlessQuestion(exclude));
+});
+
+app.post("/api/observatory/endless/answer", requireAuth, async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const parsed = endlessAnswerSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: "Invalid answer payload" }, 400);
+
+  const repo = getObservatoryRepo();
+  const progress = await repo.getByUser(c.get("userId"));
+  const key = String(parsed.data.cloud_id);
+  const currMastery = progress.cloudMastery[key] ?? { seen: 0, correct: 0 };
+  const nextStreak = parsed.data.correct ? progress.endlessStreak + 1 : 0;
+
+  const updated = await repo.upsert({
+    ...progress,
+    endlessAnswered: progress.endlessAnswered + 1,
+    endlessCorrect: progress.endlessCorrect + (parsed.data.correct ? 1 : 0),
+    endlessStreak: nextStreak,
+    endlessBestStreak: Math.max(progress.endlessBestStreak, nextStreak),
+    cloudMastery: {
+      ...progress.cloudMastery,
+      [key]: {
+        seen: currMastery.seen + 1,
+        correct: currMastery.correct + (parsed.data.correct ? 1 : 0),
+      },
+    },
+  });
+
+  return c.json({ state: buildObservatoryState(updated) });
 });

@@ -80,3 +80,119 @@ export interface SkyState {
 }
 
 export type ViewMode = "gallery" | "date" | "color" | "cloud";
+export type AppSection = "journal" | "observatory";
+
+export interface ObservatoryLevel {
+  id: string;
+  order: number;
+  chapter_id: string;
+  mode: "binary" | "choice";
+  focus_cloud_id: number;
+  cloud_name: string;
+  latin: string;
+  altitude_band: string;
+  altitude_range: string;
+  tagline: string;
+  question_count: number;
+  pass_score: number;
+  unlocked: boolean;
+  completed: boolean;
+  stars: number;
+  best_score: number;
+  mastery_seen: number;
+  mastery_correct: number;
+}
+
+export interface ObservatoryChapter {
+  id: string;
+  roman: string;
+  title: string;
+  subtitle: string;
+  levels: ObservatoryLevel[];
+}
+
+export interface ObservatoryState {
+  chapters: ObservatoryChapter[];
+  total_levels: number;
+  completed_levels: number;
+  total_stars: number;
+  max_stars: number;
+  endless_unlocked: boolean;
+  endless: {
+    answered: number;
+    correct: number;
+    streak: number;
+    best_streak: number;
+    accuracy_pct: number;
+  };
+  all_clouds: {
+    id: number;
+    name: string;
+    latin: string;
+    altitude_band: string;
+  }[];
+}
+
+export interface ObservatoryOption {
+  value: string;
+  label: string;
+  cloud_id?: number;
+}
+
+export interface ObservatoryQuestion {
+  index: number;
+  card_id: string;
+  image_url: string;
+  mode: "binary" | "choice";
+  prompt: string;
+  target_cloud_id: number;
+  target_cloud_name: string;
+  answer_cloud_id: number;
+  answer_cloud_name: string;
+  answer_is_yes?: boolean;
+  hint: string;
+  explanation: string;
+  options: ObservatoryOption[];
+}
+
+export interface ObservatorySession {
+  level: {
+    id: string;
+    order: number;
+    mode: "binary" | "choice";
+    focus_cloud_id: number;
+    cloud_name: string;
+    latin: string;
+    altitude_band: string;
+    altitude_range: string;
+    summary: string;
+    sky_tip: string;
+    weather_signal: string;
+    tagline: string;
+    question_count: number;
+    pass_score: number;
+  };
+  questions: ObservatoryQuestion[];
+}
+
+export interface LevelCompleteResponse {
+  passed: boolean;
+  stars: number;
+  newly_unlocked_level_id: string | null;
+  unlocked_endless: boolean;
+  state: ObservatoryState;
+}
+
+export interface EndlessQuestion {
+  card_id: string;
+  image_url: string;
+  prompt: string;
+  answer_cloud_id: number;
+  answer_cloud_name: string;
+  altitude_band: string;
+  latin: string;
+  hint: string;
+  explanation: string;
+  options_4: ObservatoryOption[];
+  options_all: ObservatoryOption[];
+}

@@ -56,5 +56,29 @@ export const photos = pgTable(
   ]
 );
 
+export interface LevelProgressEntry {
+  stars: number;
+  bestScore: number;
+  total: number;
+  completedAt: string;
+}
+
+export interface CloudMasteryEntry {
+  seen: number;
+  correct: number;
+}
+
+export const observatoryProgress = pgTable("observatory_progress", {
+  userId: text("user_id").primaryKey(),
+  completedLevels: jsonb("completed_levels").$type<Record<string, LevelProgressEntry>>().notNull(),
+  endlessAnswered: integer("endless_answered").notNull().default(0),
+  endlessCorrect: integer("endless_correct").notNull().default(0),
+  endlessStreak: integer("endless_streak").notNull().default(0),
+  endlessBestStreak: integer("endless_best_streak").notNull().default(0),
+  cloudMastery: jsonb("cloud_mastery").$type<Record<string, CloudMasteryEntry>>().notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
 export type PhotoRecord = typeof photos.$inferSelect;
 export type NewPhotoRecord = typeof photos.$inferInsert;
+export type ObservatoryProgressRecord = typeof observatoryProgress.$inferSelect;

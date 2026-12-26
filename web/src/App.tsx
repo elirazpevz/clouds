@@ -11,10 +11,11 @@ import {
   type TokenGetter,
 } from "./lib/api";
 import type { SkyBackdropController } from "./lib/skyBackdrop";
-import type { CatalogResponse, SkyPhoto, SkyState, ViewMode } from "./lib/types";
+import type { AppSection, CatalogResponse, SkyPhoto, SkyState, ViewMode } from "./lib/types";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { GalleryView } from "./components/GalleryView";
 import { Header } from "./components/Header";
+import { ObservatoryView } from "./components/ObservatoryView";
 import { PhotoModal } from "./components/PhotoModal";
 import { SkyBackdrop } from "./components/SkyBackdrop";
 import { SoftSelect } from "./components/SoftSelect";
@@ -76,14 +77,13 @@ export function AureliaAppInner({ clerkEnabled, signedIn, getToken }: InnerProps
   const [skyState, setSkyState] = useState<SkyState | null>(null);
   const [catalog, setCatalog] = useState<CatalogResponse>({ clouds: [], color_moods: [], excluded_mask_ids: [0, 12] });
   const [photos, setPhotos] = useState<SkyPhoto[]>([]);
-  const [totalInLibrary, setTotalInLibrary] = useState(0);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("gallery");
+  const [activeSection, setActiveSection] = useState<AppSection>("journal");
   const [cloudFilter, setCloudFilter] = useState<string[]>([]);
   const [moodFilter, setMoodFilter] = useState<string[]>([]);
-  const [search, setSearch] = useState("");
   const [selectedPhoto, setSelectedPhoto] = useState<SkyPhoto | null>(null);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<SkyPhoto | null>(null);
@@ -126,7 +126,6 @@ export function AureliaAppInner({ clerkEnabled, signedIn, getToken }: InnerProps
       const res = await fetchPhotos(getToken, {
         cloud: cloudFilter,
         colorMood: moodFilter,
-        q: search,
       });
       const fetched = res.photos.map(normalizePhoto);
       setPhotos((prev) => {
@@ -138,19 +137,17 @@ export function AureliaAppInner({ clerkEnabled, signedIn, getToken }: InnerProps
         );
         return [...inFlight, ...keptPending, ...fetched];
       });
-      setTotalInLibrary(res.total_in_library);
       hasLoadedRef.current = true;
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Could not load skies", true);
     } finally {
       setLoading(false);
     }
-  }, [signedIn, getToken, cloudFilter, moodFilter, search, pushToast]);
+  }, [signedIn, getToken, cloudFilter, moodFilter, pushToast]);
 
   useEffect(() => {
-    const timer = setTimeout(refreshPhotos, search ? 180 : 0);
-    return () => clearTimeout(timer);
-  }, [refreshPhotos, search]);
+    refreshPhotos();
+  }, [refreshPhotos]);
 
   const handleUpload = useCallback(
     async (fileList: FileList | File[]) => {
@@ -198,7 +195,6 @@ export function AureliaAppInner({ clerkEnabled, signedIn, getToken }: InnerProps
 
       // Stage 0: show optimistic skeleton cards immediately
       setPhotos((prev) => [...jobs.map((j) => j.optimistic), ...prev]);
-      setTotalInLibrary((n) => n + jobs.length);
       activeUploadsRef.current += jobs.length;
       setUploading(true);
 
@@ -229,7 +225,6 @@ export function AureliaAppInner({ clerkEnabled, signedIn, getToken }: InnerProps
             setPhotos((prev) => prev.map((p) => (p.id === tempId ? savedWithPreview : p)));
           } catch (err) {
             setPhotos((prev) => prev.filter((p) => p.id !== tempId));
-            setTotalInLibrary((n) => Math.max(0, n - 1));
             if (blobUrl) {
               blobUrlsRef.current.delete(tempId);
               safeRevokeObjectURL(blobUrl);
@@ -282,9 +277,9 @@ export function AureliaAppInner({ clerkEnabled, signedIn, getToken }: InnerProps
     [getToken, pushToast]
   );
 
-  // Drag & Drop anywhere
+  // Drag & Drop anywhere (Journal only)
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || activeSection !== "journal") return;
     let depth = 0;
     const onEnter = (e: DragEvent) => {
       if (e.dataTransfer?.types.includes("Files")) {
@@ -316,7 +311,7 @@ export function AureliaAppInner({ clerkEnabled, signedIn, getToken }: InnerProps
       window.removeEventListener("dragleave", onLeave);
       window.removeEventListener("drop", onDrop);
     };
-  }, [signedIn, handleUpload]);
+  }, [signedIn, activeSection, handleUpload]);
 
   const handleOpenPhoto = async (id: string) => {
     if (id.startsWith("temp-")) return;
@@ -338,7 +333,7 @@ export function AureliaAppInner({ clerkEnabled, signedIn, getToken }: InnerProps
     }
   };
 
-  const hasFilters = Boolean(cloudFilter.length > 0 || moodFilter.length > 0 || search);
+  const hasFilters = Boolean(cloudFilter.length > 0 || moodFilter.length > 0);
   const moodCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const p of photos) map.set(p.color_mood, (map.get(p.color_mood) ?? 0) + 1);
@@ -365,7 +360,7 @@ export function AureliaAppInner({ clerkEnabled, signedIn, getToken }: InnerProps
     <>
       <SkyBackdrop controllerRef={skyCtrlRef} onStateChange={setSkyState} />
 
-      {dragging && !uploadModalOpen && (
+      {dragging && !uploadModalOpen && activeSection === "journal" && (
         <div className="drag-overlay" aria-hidden="true">
           <div className="drag-card">
             <h2>Release to archive your sky</h2>
@@ -376,13 +371,12 @@ export function AureliaAppInner({ clerkEnabled, signedIn, getToken }: InnerProps
 
       <div className="page-shell">
         <Header
-          totalSkies={totalInLibrary}
           skyState={skyState}
           onSelectHour={(h) => skyCtrlRef.current?.setManualHour(h)}
-          onUploadClick={() => setUploadModalOpen(true)}
-          uploading={uploading}
           clerkEnabled={clerkEnabled}
           signedIn={signedIn}
+          activeSection={activeSection}
+          onSectionChange={setActiveSection}
         />
 
         {!signedIn ? (
@@ -399,7 +393,7 @@ export function AureliaAppInner({ clerkEnabled, signedIn, getToken }: InnerProps
               </SignInButton>
             </div>
           </main>
-        ) : (
+        ) : activeSection === "journal" ? (
           <>
             <section className="controls-bar">
               <div className="view-tabs" role="tablist">
@@ -418,18 +412,6 @@ export function AureliaAppInner({ clerkEnabled, signedIn, getToken }: InnerProps
               </div>
 
               <div className="filter-controls">
-                <div className="search-wrap">
-                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-                    <circle cx="9" cy="9" r="5.5" />
-                    <path d="m13.2 13.2 3.3 3.3" />
-                  </svg>
-                  <input
-                    type="search"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search skies, moods, clouds…"
-                  />
-                </div>
                 <SoftSelect
                   values={cloudFilter}
                   onChange={setCloudFilter}
@@ -457,9 +439,21 @@ export function AureliaAppInner({ clerkEnabled, signedIn, getToken }: InnerProps
                   className="btn-ghost-sm"
                   type="button"
                   disabled={!hasFilters}
-                  onClick={() => { setSearch(""); setCloudFilter([]); setMoodFilter([]); }}
+                  onClick={() => { setCloudFilter([]); setMoodFilter([]); }}
                 >
                   Reset
+                </button>
+                <button
+                  className="btn-gold btn-gold-compact"
+                  type="button"
+                  onClick={() => setUploadModalOpen(true)}
+                  disabled={uploading}
+                >
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M10 13V4m0 0-3.5 3.5M10 4l3.5 3.5" />
+                    <path d="M3.5 13.5v1.2A2.3 2.3 0 0 0 5.8 17h8.4a2.3 2.3 0 0 0 2.3-2.3v-1.2" />
+                  </svg>
+                  <span>{uploading ? "Uploading…" : "Upload Skies"}</span>
                 </button>
               </div>
             </section>
@@ -496,11 +490,15 @@ export function AureliaAppInner({ clerkEnabled, signedIn, getToken }: InnerProps
                 loading={loading}
                 hasFilters={hasFilters}
                 onOpenPhoto={handleOpenPhoto}
-                onResetFilters={() => { setSearch(""); setCloudFilter([]); setMoodFilter([]); }}
+                onResetFilters={() => { setCloudFilter([]); setMoodFilter([]); }}
                 onUploadClick={() => setUploadModalOpen(true)}
               />
             </main>
           </>
+        ) : null}
+
+        {signedIn && activeSection === "observatory" && (
+          <ObservatoryView getToken={getToken} onToast={pushToast} />
         )}
 
         <footer className="site-footer">

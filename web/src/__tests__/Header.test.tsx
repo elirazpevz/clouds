@@ -24,11 +24,8 @@ const BASE_SKY: SkyState = {
 
 function renderHeader(overrides: Partial<Parameters<typeof Header>[0]> = {}) {
   const props: Parameters<typeof Header>[0] = {
-    totalSkies: 3,
     skyState: BASE_SKY,
     onSelectHour: vi.fn(),
-    onUploadClick: vi.fn(),
-    uploading: false,
     clerkEnabled: true,
     signedIn: true,
     ...overrides,
@@ -93,29 +90,32 @@ describe("Header", () => {
     expect(screen.getByRole("button", { name: "Live" })).not.toHaveClass("active");
   });
 
-  it("renders singular and plural sky counts and handles Upload Skies button state", async () => {
-    const user = userEvent.setup();
-    const { props, rerender } = renderHeader({ totalSkies: 1 });
-    expect(screen.getByText("1 sky")).toBeInTheDocument();
-
-    const uploadBtn = screen.getByRole("button", { name: /upload skies/i });
-    await user.click(uploadBtn);
-    expect(props.onUploadClick).toHaveBeenCalledTimes(1);
-
-    rerender(<Header {...props} totalSkies={3} uploading={true} />);
-    expect(screen.getByText("3 skies")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /uploading…/i })).toBeDisabled();
-  });
-
   it("renders Clerk Sign In button when signed out and UserButton when signed in", () => {
     const { rerender, props } = renderHeader({ clerkEnabled: true, signedIn: false });
     expect(screen.getByTestId("clerk-signin-button")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
     expect(screen.queryByTestId("clerk-user-button")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /upload skies/i })).not.toBeInTheDocument();
 
     rerender(<Header {...props} clerkEnabled={true} signedIn={true} />);
     expect(screen.getByTestId("clerk-user-button")).toBeInTheDocument();
     expect(screen.queryByTestId("clerk-signin-button")).not.toBeInTheDocument();
+  });
+
+  it("keeps header controls steady when switching between Sky Journal and Observatory", async () => {
+    const user = userEvent.setup();
+    const onSectionChange = vi.fn();
+    const { rerender, props } = renderHeader({
+      activeSection: "journal",
+      onSectionChange,
+    });
+
+    expect(screen.queryByRole("button", { name: /upload skies/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Observatory/i }));
+    expect(onSectionChange).toHaveBeenCalledWith("observatory");
+
+    rerender(<Header {...props} activeSection="observatory" onSectionChange={onSectionChange} />);
+    expect(screen.queryByRole("button", { name: /upload skies/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Observatory/i })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByTestId("clerk-user-button")).toBeInTheDocument();
   });
 });
