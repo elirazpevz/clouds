@@ -7,7 +7,12 @@ async function authedFetch(
   getToken: TokenGetter,
   init?: RequestInit
 ): Promise<Response> {
-  const token = await getToken();
+  let token: string | null = null;
+  try {
+    token = await getToken();
+  } catch {
+    token = null;
+  }
   const headers = new Headers(init?.headers);
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);

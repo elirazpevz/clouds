@@ -10,7 +10,7 @@ This setup cleanly separates the GPU inference model from the web application:
   - **Backend:** Hono + TypeScript (Vercel Serverless Functions via `api/index.ts`)
   - **Database:** Neon Serverless Postgres + Drizzle ORM
   - **Object Storage:** Neon S3-compatible Object Storage (`@aws-sdk/client-s3`)
-  - **Auth:** Clerk (`@clerk/clerk-react` + `@clerk/backend`)
+  - **Auth:** Clerk (`@clerk/react` + `@clerk/backend`)
 
 ---
 

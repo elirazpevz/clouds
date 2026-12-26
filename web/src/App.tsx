@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { SignInButton, useAuth } from "@clerk/clerk-react";
+import { SignInButton, useAuth } from "@clerk/react";
 import {
   deletePhoto,
   fetchCatalog,

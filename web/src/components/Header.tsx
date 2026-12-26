@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { SignInButton, UserButton } from "@clerk/clerk-react";
+import { SignInButton, UserButton } from "@clerk/react";
 import type { SkyState } from "../lib/types";
 
 interface Props {
@@ -160,7 +160,7 @@ export function Header({
         {clerkEnabled && (
           <div className="clerk-user-wrap">
             {signedIn ? (
-              <UserButton afterSignOutUrl="/" />
+              <UserButton />
             ) : (
               <SignInButton mode="modal">
                 <button className="btn-gold" type="button">Sign In</button>
