@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { SignInButton } from "@clerk/react";
 import { Outlet } from "@tanstack/react-router";
+import { BugReportDialog } from "../components/BugReportDialog";
 import { Header } from "../components/Header";
 import { SkyBackdrop } from "../components/SkyBackdrop";
 import { useAppContext } from "../lib/appContext";
@@ -8,9 +9,11 @@ import type { SkyBackdropController } from "../lib/skyBackdrop";
 import type { SkyState } from "../lib/types";
 
 export function RootLayout() {
-  const { clerkEnabled, authLoaded, signedIn, toasts } = useAppContext();
+  const { clerkEnabled, authLoaded, signedIn, isAdmin, getToken, toasts, pushToast } =
+    useAppContext();
   const skyCtrlRef = useRef<SkyBackdropController | null>(null);
   const [skyState, setSkyState] = useState<SkyState | null>(null);
+  const [bugDialogOpen, setBugDialogOpen] = useState(false);
 
   return (
     <>
@@ -23,6 +26,8 @@ export function RootLayout() {
           clerkEnabled={clerkEnabled}
           authLoaded={authLoaded}
           signedIn={signedIn}
+          isAdmin={isAdmin}
+          onOpenBugReport={() => setBugDialogOpen(true)}
         />
 
         {!authLoaded ? (
@@ -56,6 +61,18 @@ export function RootLayout() {
           <span className="gold-flourish">✦</span>
         </footer>
       </div>
+
+      {signedIn && (
+        <BugReportDialog
+          open={bugDialogOpen}
+          getToken={getToken}
+          onClose={() => setBugDialogOpen(false)}
+          onSubmitted={() =>
+            pushToast("Bug report sent — thank you for helping polish Aurelia Skies.")
+          }
+          onError={(msg) => pushToast(msg, true)}
+        />
+      )}
 
       <div className="toast-stack" aria-live="polite">
         {toasts.map((t) => (

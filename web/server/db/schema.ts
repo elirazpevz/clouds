@@ -79,6 +79,46 @@ export const observatoryProgress = pgTable("observatory_progress", {
   updatedAt: text("updated_at").notNull(),
 });
 
+export const photoFlags = pgTable(
+  "photo_flags",
+  {
+    id: text("id").primaryKey(),
+    photoId: text("photo_id").notNull(),
+    userId: text("user_id").notNull(),
+    suggestedCloud: text("suggested_cloud"),
+    comment: text("comment").notNull(),
+    status: text("status").notNull().default("open"),
+    createdAt: text("created_at").notNull(),
+    resolvedAt: text("resolved_at"),
+  },
+  (table) => [
+    index("photo_flags_photo_id_idx").on(table.photoId),
+    index("photo_flags_status_created_idx").on(table.status, table.createdAt),
+  ]
+);
+
+export const bugReports = pgTable(
+  "bug_reports",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    category: text("category").notNull(),
+    description: text("description").notNull(),
+    pagePath: text("page_path").notNull(),
+    userAgent: text("user_agent"),
+    status: text("status").notNull().default("open"),
+    createdAt: text("created_at").notNull(),
+    resolvedAt: text("resolved_at"),
+  },
+  (table) => [
+    index("bug_reports_status_created_idx").on(table.status, table.createdAt),
+  ]
+);
+
 export type PhotoRecord = typeof photos.$inferSelect;
 export type NewPhotoRecord = typeof photos.$inferInsert;
 export type ObservatoryProgressRecord = typeof observatoryProgress.$inferSelect;
+export type PhotoFlagRecord = typeof photoFlags.$inferSelect;
+export type NewPhotoFlagRecord = typeof photoFlags.$inferInsert;
+export type BugReportRecord = typeof bugReports.$inferSelect;
+export type NewBugReportRecord = typeof bugReports.$inferInsert;

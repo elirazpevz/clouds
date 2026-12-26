@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { SignInButton, UserButton } from "@clerk/react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { trackEvent } from "../lib/analytics";
 import type { SkyState } from "../lib/types";
 
@@ -10,7 +10,27 @@ interface Props {
   clerkEnabled: boolean;
   authLoaded?: boolean;
   signedIn: boolean;
+  isAdmin?: boolean;
+  onOpenBugReport?: () => void;
   showNav?: boolean;
+}
+
+function BugIcon() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" width="15" height="15">
+      <ellipse cx="8" cy="9" rx="3.2" ry="4" />
+      <path d="M6.2 5.4a1.8 1.8 0 1 1 3.6 0M3 7.5h1.8M11.2 7.5H13M2.8 11l2-1M13.2 11l-2-1M4 4.2l1.2 1.2M12 4.2l-1.2 1.2" />
+    </svg>
+  );
+}
+
+function AdminShieldIcon() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" width="15" height="15">
+      <path d="M8 1.8l5 2v4c0 3.2-2.1 5.5-5 6.4-2.9-.9-5-3.2-5-6.4v-4l5-2z" />
+      <path d="M6 8l1.4 1.4L10.3 6.5" />
+    </svg>
+  );
 }
 
 const PRESETS: { label: string; value: number | "live" }[] = [
@@ -27,8 +47,11 @@ export function Header({
   clerkEnabled,
   authLoaded = true,
   signedIn,
+  isAdmin = false,
+  onOpenBugReport,
   showNav = true,
 }: Props) {
+  const navigate = useNavigate();
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [activePreset, setActivePreset] = useState<string>("live");
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -172,11 +195,54 @@ export function Header({
             {!authLoaded ? (
               <span className="clerk-avatar-skeleton" aria-label="Loading account" />
             ) : signedIn ? (
-              <UserButton />
+              <UserButton>
+                <UserButton.MenuItems>
+                  {isAdmin && (
+                    <UserButton.Action
+                      label="Admin Console"
+                      labelIcon={<AdminShieldIcon />}
+                      onClick={() => navigate({ to: "/admin" })}
+                    />
+                  )}
+                  {onOpenBugReport && (
+                    <UserButton.Action
+                      label="Report a bug"
+                      labelIcon={<BugIcon />}
+                      onClick={onOpenBugReport}
+                    />
+                  )}
+                </UserButton.MenuItems>
+              </UserButton>
             ) : (
               <SignInButton mode="modal">
                 <button className="btn-gold" type="button">Sign In</button>
               </SignInButton>
+            )}
+          </div>
+        )}
+
+        {!clerkEnabled && authLoaded && signedIn && (onOpenBugReport || isAdmin) && (
+          <div className="header-discreet-actions">
+            {isAdmin && (
+              <Link
+                to="/admin"
+                className="icon-btn header-discreet-btn"
+                title="Admin Console"
+                aria-label="Admin Console"
+              >
+                <AdminShieldIcon />
+              </Link>
+            )}
+            {onOpenBugReport && (
+              <button
+                type="button"
+                className="icon-btn header-discreet-btn"
+                title="Report a bug"
+                aria-label="Report a bug"
+                onClick={onOpenBugReport}
+              >
+                <BugIcon />
+              </button>
             )}
           </div>
         )}

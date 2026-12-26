@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { FlagMistakeDialog } from "../components/FlagMistakeDialog";
 import { GalleryView } from "../components/GalleryView";
 import { PhotoModal } from "../components/PhotoModal";
 import { SoftSelect } from "../components/SoftSelect";
@@ -10,6 +11,7 @@ import {
   fetchCatalog,
   fetchPhotoDetail,
   fetchPhotos,
+  flagPhotoMistake,
   patchPhotoMeta,
   reanalyzePhoto,
   uploadSkyFiles,
@@ -81,6 +83,8 @@ export function SkyJournalPage() {
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<SkyPhoto | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [flagModalOpen, setFlagModalOpen] = useState(false);
+  const [flaggedPhotoIds, setFlaggedPhotoIds] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     const map = blobUrlsRef.current;
@@ -509,8 +513,13 @@ export function SkyJournalPage() {
         <PhotoModal
           photo={selectedPhoto}
           cloudById={cloudById}
-          disableEscape={Boolean(deleteTarget)}
-          onClose={() => setSelectedPhoto(null)}
+          disableEscape={Boolean(deleteTarget) || flagModalOpen}
+          flagged={flaggedPhotoIds.has(selectedPhoto.id)}
+          onFlagMistake={() => setFlagModalOpen(true)}
+          onClose={() => {
+            setFlagModalOpen(false);
+            setSelectedPhoto(null);
+          }}
           onSaveMeta={async (patch) => {
             try {
               const updated = await patchPhotoMeta(getToken, selectedPhoto.id, patch);
@@ -551,6 +560,32 @@ export function SkyJournalPage() {
           if (!deleting) setDeleteTarget(null);
         }}
       />
+
+      {selectedPhoto && (
+        <FlagMistakeDialog
+          open={flagModalOpen}
+          photo={selectedPhoto}
+          catalogClouds={catalog.clouds}
+          onClose={() => setFlagModalOpen(false)}
+          onSubmit={async (payload) => {
+            try {
+              await flagPhotoMistake(getToken, selectedPhoto.id, payload);
+              trackEvent("photo-flag-mistake", {
+                has_suggestion: Boolean(payload.suggested_cloud),
+              });
+              setFlaggedPhotoIds((prev) => {
+                const next = new Set(prev);
+                next.add(selectedPhoto.id);
+                return next;
+              });
+              setFlagModalOpen(false);
+              pushToast("Thanks! Flagged for review in the Admin Console.");
+            } catch (err) {
+              pushToast(err instanceof Error ? err.message : "Could not flag photo", true);
+            }
+          }}
+        />
+      )}
     </>
   );
 }

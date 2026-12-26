@@ -1,9 +1,17 @@
 import type {
+  AdminOverview,
+  AdminPhotoFlagRow,
+  AdminPhotoItem,
+  BugCategory,
+  BugReportItem,
   CatalogResponse,
   EndlessQuestion,
+  FeedbackStatus,
   LevelCompleteResponse,
+  MeResponse,
   ObservatorySession,
   ObservatoryState,
+  PhotoFlagItem,
   SkyPhoto,
 } from "./types";
 
@@ -189,6 +197,142 @@ export async function submitEndlessAnswer(
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: "Could not save answer" }));
     throw new Error(err.error || "Could not save answer");
+  }
+  return res.json();
+}
+
+export async function fetchMe(getToken: TokenGetter): Promise<MeResponse> {
+  const res = await authedFetch("/api/me", getToken);
+  if (!res.ok) {
+    throw new Error("Could not verify account details");
+  }
+  return res.json();
+}
+
+export async function flagPhotoMistake(
+  getToken: TokenGetter,
+  photoId: string,
+  payload: { suggested_cloud?: string | null; comment: string }
+): Promise<PhotoFlagItem> {
+  const res = await authedFetch(`/api/photos/${encodeURIComponent(photoId)}/flag`, getToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Could not submit feedback" }));
+    throw new Error(err.error || "Could not submit feedback");
+  }
+  return res.json();
+}
+
+export async function submitBugReport(
+  getToken: TokenGetter,
+  payload: {
+    category: BugCategory;
+    description: string;
+    page_path: string;
+    user_agent?: string | null;
+  }
+): Promise<BugReportItem> {
+  const res = await authedFetch("/api/bugs", getToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Could not send bug report" }));
+    throw new Error(err.error || "Could not send bug report");
+  }
+  return res.json();
+}
+
+export async function fetchAdminOverview(getToken: TokenGetter): Promise<AdminOverview> {
+  const res = await authedFetch("/api/admin/overview", getToken);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Could not load admin analytics" }));
+    throw new Error(err.error || "Could not load admin analytics");
+  }
+  return res.json();
+}
+
+export async function fetchAdminPhotos(
+  getToken: TokenGetter,
+  params: {
+    filter?: "all" | "low_confidence" | "flagged";
+    sort?: "confidence_asc" | "newest" | "flagged";
+    threshold?: number;
+  } = {}
+): Promise<{ count: number; threshold: number; photos: AdminPhotoItem[] }> {
+  const qs = new URLSearchParams();
+  if (params.filter) qs.set("filter", params.filter);
+  if (params.sort) qs.set("sort", params.sort);
+  if (params.threshold !== undefined) qs.set("threshold", String(params.threshold));
+  const url = "/api/admin/photos" + (qs.toString() ? `?${qs}` : "");
+  const res = await authedFetch(url, getToken);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Could not load user skies" }));
+    throw new Error(err.error || "Could not load user skies");
+  }
+  return res.json();
+}
+
+export async function fetchAdminFlags(
+  getToken: TokenGetter,
+  status?: FeedbackStatus
+): Promise<{ count: number; flags: AdminPhotoFlagRow[] }> {
+  const url = status ? `/api/admin/flags?status=${encodeURIComponent(status)}` : "/api/admin/flags";
+  const res = await authedFetch(url, getToken);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Could not load flagged mistakes" }));
+    throw new Error(err.error || "Could not load flagged mistakes");
+  }
+  return res.json();
+}
+
+export async function updateAdminFlagStatus(
+  getToken: TokenGetter,
+  flagId: string,
+  status: FeedbackStatus
+): Promise<PhotoFlagItem> {
+  const res = await authedFetch(`/api/admin/flags/${encodeURIComponent(flagId)}`, getToken, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Could not update flag" }));
+    throw new Error(err.error || "Could not update flag");
+  }
+  return res.json();
+}
+
+export async function fetchAdminBugs(
+  getToken: TokenGetter,
+  status?: FeedbackStatus
+): Promise<{ count: number; bugs: BugReportItem[] }> {
+  const url = status ? `/api/admin/bugs?status=${encodeURIComponent(status)}` : "/api/admin/bugs";
+  const res = await authedFetch(url, getToken);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Could not load bug reports" }));
+    throw new Error(err.error || "Could not load bug reports");
+  }
+  return res.json();
+}
+
+export async function updateAdminBugStatus(
+  getToken: TokenGetter,
+  bugId: string,
+  status: FeedbackStatus
+): Promise<BugReportItem> {
+  const res = await authedFetch(`/api/admin/bugs/${encodeURIComponent(bugId)}`, getToken, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Could not update bug report" }));
+    throw new Error(err.error || "Could not update bug report");
   }
   return res.json();
 }

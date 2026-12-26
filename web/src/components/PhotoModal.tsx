@@ -13,6 +13,8 @@ interface Props {
   photo: SkyPhoto;
   cloudById: Map<number, CloudCatalogEntry>;
   disableEscape?: boolean;
+  flagged?: boolean;
+  onFlagMistake?: () => void;
   onClose: () => void;
   onSaveMeta: (patch: { title?: string; captured_date?: string }) => Promise<void>;
   onReanalyze: () => Promise<void>;
@@ -23,6 +25,8 @@ export function PhotoModal({
   photo,
   cloudById,
   disableEscape = false,
+  flagged = false,
+  onFlagMistake,
   onClose,
   onSaveMeta,
   onReanalyze,
@@ -231,6 +235,16 @@ export function PhotoModal({
               >
                 Hold to Peek
               </button>
+              {!isAnalyzing && onFlagMistake && (
+                <button
+                  className={`pill-toggle flag-trigger-btn ${flagged ? "flagged" : ""}`}
+                  type="button"
+                  onClick={onFlagMistake}
+                  title="Report an inaccurate cloud prediction or mask"
+                >
+                  <span aria-hidden="true">⚑</span> {flagged ? "Flagged" : "Flag mistake"}
+                </button>
+              )}
             </div>
 
             <div className="opacity-control">

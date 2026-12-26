@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/react";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { identifySession } from "./lib/analytics";
-import type { TokenGetter } from "./lib/api";
+import { fetchMe, type TokenGetter } from "./lib/api";
 import { AppContext, type ToastItem } from "./lib/appContext";
 import { createAppRouter } from "./router";
 
@@ -22,7 +22,36 @@ export function AureliaAppInner({
   initialPath,
 }: InnerProps) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminChecked, setAdminChecked] = useState(false);
   const toastIdRef = useRef(0);
+
+  useEffect(() => {
+    if (!authLoaded) return;
+    if (!signedIn) {
+      setIsAdmin(false);
+      setAdminChecked(true);
+      return;
+    }
+    let cancelled = false;
+    setAdminChecked(false);
+    fetchMe(getToken)
+      .then((me) => {
+        if (!cancelled) {
+          setIsAdmin(Boolean(me.is_admin));
+          setAdminChecked(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setIsAdmin(false);
+          setAdminChecked(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoaded, signedIn, getToken]);
 
   const pushToast = useCallback((message: string, error = false, ms = 3600) => {
     const id = ++toastIdRef.current;
@@ -43,11 +72,13 @@ export function AureliaAppInner({
       clerkEnabled,
       authLoaded,
       signedIn,
+      isAdmin,
+      adminChecked,
       getToken,
       toasts,
       pushToast,
     }),
-    [clerkEnabled, authLoaded, signedIn, getToken, toasts, pushToast]
+    [clerkEnabled, authLoaded, signedIn, isAdmin, adminChecked, getToken, toasts, pushToast]
   );
 
   return (

@@ -11,6 +11,8 @@ export interface AppContextValue {
   clerkEnabled: boolean;
   authLoaded: boolean;
   signedIn: boolean;
+  isAdmin: boolean;
+  adminChecked: boolean;
   getToken: TokenGetter;
   toasts: ToastItem[];
   pushToast: (message: string, error?: boolean, ms?: number) => void;

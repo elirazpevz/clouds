@@ -20,6 +20,7 @@ export function emptyObservatoryProgress(userId: string): ObservatoryProgressRec
 
 export interface ObservatoryRepository {
   readonly mode: "neon" | "local-json";
+  listAll(): Promise<ObservatoryProgressRecord[]>;
   getByUser(userId: string): Promise<ObservatoryProgressRecord>;
   upsert(record: ObservatoryProgressRecord): Promise<ObservatoryProgressRecord>;
 }
@@ -30,6 +31,9 @@ function createNeonObservatoryRepo(databaseUrl: string): ObservatoryRepository {
 
   return {
     mode: "neon",
+    async listAll() {
+      return db.select().from(observatoryProgress);
+    },
     async getByUser(userId) {
       const [row] = await db
         .select()
@@ -82,6 +86,10 @@ function createLocalObservatoryRepo(): ObservatoryRepository {
 
   return {
     mode: "local-json",
+    async listAll() {
+      const map = await readAll();
+      return Object.values(map);
+    },
     async getByUser(userId) {
       const map = await readAll();
       return map[userId] ?? emptyObservatoryProgress(userId);

@@ -7,6 +7,7 @@ import { photos, type NewPhotoRecord, type PhotoRecord } from "./schema.js";
 
 export interface PhotoRepository {
   readonly mode: "neon" | "local-json";
+  listAll(): Promise<PhotoRecord[]>;
   listByUser(userId: string): Promise<PhotoRecord[]>;
   getById(id: string, userId: string): Promise<PhotoRecord | null>;
   getByIdAnyOwner(id: string): Promise<PhotoRecord | null>;
@@ -22,6 +23,12 @@ function createNeonRepo(databaseUrl: string): PhotoRepository {
 
   return {
     mode: "neon",
+    async listAll() {
+      return db
+        .select()
+        .from(photos)
+        .orderBy(desc(photos.uploadedAt));
+    },
     async listByUser(userId) {
       return db
         .select()
@@ -93,6 +100,10 @@ function createLocalJsonRepo(): PhotoRepository {
 
   return {
     mode: "local-json",
+    async listAll() {
+      const rows = await readAll();
+      return rows.sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
+    },
     async listByUser(userId) {
       const rows = await readAll();
       return rows

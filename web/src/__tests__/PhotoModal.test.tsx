@@ -143,4 +143,21 @@ describe("PhotoModal", () => {
     await user.keyboard("{Escape}");
     expect(props.onClose).toHaveBeenCalledTimes(3);
   });
+
+  it("shows Flag mistake button when analyzed and hides it while analyzing", async () => {
+    const user = userEvent.setup();
+    const onFlagMistake = vi.fn();
+
+    const first = renderModal({ onFlagMistake, flagged: false });
+    const flagBtn = screen.getByRole("button", { name: /flag mistake/i });
+    await user.click(flagBtn);
+    expect(onFlagMistake).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    renderModal({
+      onFlagMistake,
+      photo: { ...MOCK_PHOTOS[2], engine_mode: "pending", upload_stage: "analyzing" },
+    });
+    expect(screen.queryByRole("button", { name: /flag mistake/i })).not.toBeInTheDocument();
+  });
 });

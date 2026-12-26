@@ -206,3 +206,93 @@ export interface EndlessQuestion {
   options_4: ObservatoryOption[];
   options_all: ObservatoryOption[];
 }
+
+export interface MeResponse {
+  user_id: string;
+  is_admin: boolean;
+}
+
+export type FeedbackStatus = "open" | "resolved";
+export type BugCategory = "ui" | "upload_mask" | "observatory" | "other";
+
+export interface PhotoFlagItem {
+  id: string;
+  photo_id: string;
+  user_id: string;
+  suggested_cloud: string | null;
+  comment: string;
+  status: FeedbackStatus;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface AdminPhotoFlagRow extends PhotoFlagItem {
+  photo_exists: boolean;
+  photo_title: string;
+  photo_thumb_url: string | null;
+  photo_clouds: {
+    taxonomy_id: number;
+    name: string;
+    confidence: number;
+  }[];
+}
+
+export interface BugReportItem {
+  id: string;
+  user_id: string;
+  category: BugCategory;
+  description: string;
+  page_path: string;
+  user_agent: string | null;
+  status: FeedbackStatus;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface AdminDailyPoint {
+  date: string;
+  images: number;
+  users: number;
+  flags: number;
+}
+
+export interface AdminCloudStat {
+  taxonomy_id: number;
+  name: string;
+  count: number;
+  avg_confidence: number | null;
+  low_confidence_count: number;
+}
+
+export interface AdminOverview {
+  total_users: number;
+  users_last_7d: number;
+  users_last_30d: number;
+  active_users_7d: number;
+  active_users_30d: number;
+  users_source: "clerk" | "activity";
+  total_images: number;
+  images_last_7d: number;
+  images_last_30d: number;
+  low_confidence_images: number;
+  low_confidence_threshold: number;
+  avg_confidence: number | null;
+  open_flags: number;
+  total_flags: number;
+  flags_last_7d: number;
+  flags_last_30d: number;
+  open_bugs: number;
+  total_bugs: number;
+  bugs_last_7d: number;
+  bugs_last_30d: number;
+  daily_series: AdminDailyPoint[];
+  cloud_stats: AdminCloudStat[];
+}
+
+export interface AdminPhotoItem extends SkyPhoto {
+  user_id: string;
+  min_confidence: number | null;
+  avg_confidence: number | null;
+  flags: PhotoFlagItem[];
+  open_flag_count: number;
+}

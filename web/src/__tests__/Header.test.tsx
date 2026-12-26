@@ -12,12 +12,35 @@ import { describe, expect, it, vi } from "vitest";
 import { Header } from "../components/Header";
 import type { SkyState } from "../lib/types";
 
-vi.mock("@clerk/react", () => ({
-  SignInButton: ({ children }: { children: ReactNode }) => (
-    <div data-testid="clerk-signin-button">{children}</div>
-  ),
-  UserButton: () => <button data-testid="clerk-user-button" type="button">Account</button>,
-}));
+vi.mock("@clerk/react", () => {
+  const UserButton = ({ children }: { children?: ReactNode }) => (
+    <div data-testid="clerk-user-button">
+      <button type="button">Account</button>
+      {children}
+    </div>
+  );
+  UserButton.MenuItems = ({ children }: { children?: ReactNode }) => (
+    <div data-testid="clerk-user-menu">{children}</div>
+  );
+  UserButton.Action = ({
+    label,
+    onClick,
+  }: {
+    label: string;
+    labelIcon?: ReactNode;
+    onClick?: () => void;
+  }) => (
+    <button type="button" onClick={onClick}>
+      {label}
+    </button>
+  );
+  return {
+    SignInButton: ({ children }: { children: ReactNode }) => (
+      <div data-testid="clerk-signin-button">{children}</div>
+    ),
+    UserButton,
+  };
+});
 
 const BASE_SKY: SkyState = {
   hour: 17.9,
@@ -160,5 +183,23 @@ describe("Header", () => {
     expect(await screen.findByLabelText("Loading account")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Sign In" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("clerk-user-button")).not.toBeInTheDocument();
+  });
+
+  it("tucks Report a bug in the profile menu and gates Admin Console behind isAdmin", async () => {
+    const user = userEvent.setup();
+    const onOpenBugReport = vi.fn();
+
+    const first = renderHeader({ signedIn: true, isAdmin: false, onOpenBugReport });
+    expect(await screen.findByRole("button", { name: "Report a bug" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Admin Console" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Report a bug" }));
+    expect(onOpenBugReport).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    const second = renderHeader({ signedIn: true, isAdmin: true, onOpenBugReport });
+    const adminBtn = await screen.findByRole("button", { name: "Admin Console" });
+    expect(adminBtn).toBeInTheDocument();
+    await user.click(adminBtn);
+    expect(second.router.state.location.pathname).toBe("/admin");
   });
 });

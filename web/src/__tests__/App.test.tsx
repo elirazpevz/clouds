@@ -6,13 +6,36 @@ import { AureliaAppInner } from "../App";
 import { MOCK_CATALOG, MOCK_PHOTOS } from "../test/fixtures";
 import type { SkyPhoto } from "../lib/types";
 
-vi.mock("@clerk/react", () => ({
-  SignInButton: ({ children }: { children: ReactNode }) => (
-    <div data-testid="clerk-signin-button">{children}</div>
-  ),
-  UserButton: () => <button data-testid="clerk-user-button" type="button">Account</button>,
-  useAuth: () => ({ isSignedIn: true, getToken: async () => "test-token" }),
-}));
+vi.mock("@clerk/react", () => {
+  const UserButton = ({ children }: { children?: ReactNode }) => (
+    <div data-testid="clerk-user-button">
+      <button type="button">Account</button>
+      {children}
+    </div>
+  );
+  UserButton.MenuItems = ({ children }: { children?: ReactNode }) => (
+    <div data-testid="clerk-user-menu">{children}</div>
+  );
+  UserButton.Action = ({
+    label,
+    onClick,
+  }: {
+    label: string;
+    labelIcon?: ReactNode;
+    onClick?: () => void;
+  }) => (
+    <button type="button" onClick={onClick}>
+      {label}
+    </button>
+  );
+  return {
+    SignInButton: ({ children }: { children: ReactNode }) => (
+      <div data-testid="clerk-signin-button">{children}</div>
+    ),
+    UserButton,
+    useAuth: () => ({ isSignedIn: true, getToken: async () => "test-token" }),
+  };
+});
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -37,6 +60,21 @@ describe("AureliaAppInner", () => {
 
       if (url === "/api/catalog" && method === "GET") {
         return jsonResponse(MOCK_CATALOG);
+      }
+
+      if (url === "/api/me" && method === "GET") {
+        return jsonResponse({ user_id: "user-test", is_admin: false });
+      }
+
+      if (url === "/api/bugs" && method === "POST") {
+        const body = JSON.parse(String(init?.body || "{}"));
+        return jsonResponse({ id: "bug-1", status: "open", ...body }, 201);
+      }
+
+      if (url.match(/^\/api\/photos\/[^/?]+\/flag$/) && method === "POST") {
+        const id = url.split("/")[3];
+        const body = JSON.parse(String(init?.body || "{}"));
+        return jsonResponse({ id: "flag-1", photo_id: id, status: "open", ...body }, 201);
       }
 
       if (url === "/api/observatory/state" && method === "GET") {
