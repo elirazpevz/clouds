@@ -4,6 +4,7 @@ import { GalleryView } from "../components/GalleryView";
 import { PhotoModal } from "../components/PhotoModal";
 import { SoftSelect } from "../components/SoftSelect";
 import { UploadDialog } from "../components/UploadDialog";
+import { trackEvent } from "../lib/analytics";
 import {
   deletePhoto,
   fetchCatalog,
@@ -95,6 +96,10 @@ export function SkyJournalPage() {
   );
 
   useEffect(() => {
+    document.title = "Aurelia Skies — Sky Journal";
+  }, []);
+
+  useEffect(() => {
     fetchCatalog().then(setCatalog).catch(() => undefined);
   }, []);
 
@@ -148,6 +153,7 @@ export function SkyJournalPage() {
       }
 
       const now = Date.now();
+      trackEvent("sky-upload-start", { count: files.length });
       const jobs = files.map((file, idx) => {
         const tempId = `temp-${now}-${idx}`;
         const blobUrl = safeCreateObjectURL(file);
@@ -216,6 +222,7 @@ export function SkyJournalPage() {
               safeRevokeObjectURL(blobUrl);
             }
             pushToast(err instanceof Error ? err.message : `Upload failed for ${file.name}`, true);
+            trackEvent("sky-upload-error", { stage: "upload" });
             activeUploadsRef.current = Math.max(0, activeUploadsRef.current - 1);
             if (activeUploadsRef.current === 0) setUploading(false);
             return;
@@ -237,8 +244,15 @@ export function SkyJournalPage() {
               safeRevokeObjectURL(blobUrl);
             }
             pushToast(`Cloud patterns ready for "${analyzed.title}".`);
+            trackEvent("sky-upload-complete", {
+              primary_cloud: analyzed.clouds[0]?.name ?? "Clear Sky",
+              color_mood: analyzed.color_mood,
+              cloud_cover_pct: Math.round(analyzed.total_cloud_cover),
+              duration_ms: Date.now() - now,
+            });
           } catch (err) {
             const msg = err instanceof Error ? err.message : "Cloud prediction failed";
+            trackEvent("sky-upload-error", { stage: "prediction" });
             setPhotos((prev) =>
               prev.map((p) =>
                 p.id === saved!.id ? { ...p, upload_stage: "error", upload_error: msg } : p
@@ -314,6 +328,10 @@ export function SkyJournalPage() {
       } else {
         setSelectedPhoto(normalized);
       }
+      trackEvent("photo-inspect", {
+        clouds_count: normalized.clouds.length,
+        color_mood: normalized.color_mood,
+      });
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Could not open photo", true);
     }
@@ -334,6 +352,7 @@ export function SkyJournalPage() {
       if (selectedPhoto?.id === deleteTarget.id) setSelectedPhoto(null);
       setDeleteTarget(null);
       await refreshPhotos();
+      trackEvent("photo-delete");
       pushToast("Sky photo removed.");
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Delete failed", true);
@@ -362,7 +381,10 @@ export function SkyJournalPage() {
               role="tab"
               aria-selected={viewMode === t.id}
               className={`view-tab ${viewMode === t.id ? "active" : ""}`}
-              onClick={() => setViewMode(t.id)}
+              onClick={() => {
+                setViewMode(t.id);
+                trackEvent("gallery-view-change", { mode: t.id });
+              }}
             >
               {t.label}
             </button>
@@ -372,7 +394,10 @@ export function SkyJournalPage() {
         <div className="filter-controls">
           <SoftSelect
             values={cloudFilter}
-            onChange={setCloudFilter}
+            onChange={(next) => {
+              setCloudFilter(next);
+              trackEvent("gallery-filter-change", { kind: "cloud", count: next.length });
+            }}
             placeholder="All cloud types"
             ariaLabel="Filter by cloud type"
             align="left"
@@ -383,7 +408,10 @@ export function SkyJournalPage() {
           />
           <SoftSelect
             values={moodFilter}
-            onChange={setMoodFilter}
+            onChange={(next) => {
+              setMoodFilter(next);
+              trackEvent("gallery-filter-change", { kind: "mood", count: next.length });
+            }}
             placeholder="All sunset moods"
             ariaLabel="Filter by sunset mood"
             align="right"
@@ -400,6 +428,7 @@ export function SkyJournalPage() {
             onClick={() => {
               setCloudFilter([]);
               setMoodFilter([]);
+              trackEvent("gallery-filter-change", { kind: "reset", count: 0 });
             }}
           >
             Reset
@@ -407,7 +436,10 @@ export function SkyJournalPage() {
           <button
             className="btn-gold btn-gold-compact"
             type="button"
-            onClick={() => setUploadModalOpen(true)}
+            onClick={() => {
+              setUploadModalOpen(true);
+              trackEvent("sky-upload-open", { source: "toolbar" });
+            }}
             disabled={uploading}
           >
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -429,9 +461,13 @@ export function SkyJournalPage() {
               type="button"
               className={`mood-pill ${active ? "active" : ""}`}
               onClick={() =>
-                setMoodFilter((prev) =>
-                  prev.includes(m.key) ? prev.filter((k) => k !== m.key) : [...prev, m.key]
-                )
+                setMoodFilter((prev) => {
+                  const next = prev.includes(m.key)
+                    ? prev.filter((k) => k !== m.key)
+                    : [...prev, m.key];
+                  trackEvent("gallery-filter-change", { kind: "ribbon", count: next.length });
+                  return next;
+                })
               }
               title={m.subtitle}
             >
@@ -454,8 +490,12 @@ export function SkyJournalPage() {
           onResetFilters={() => {
             setCloudFilter([]);
             setMoodFilter([]);
+            trackEvent("gallery-filter-change", { kind: "reset", count: 0 });
           }}
-          onUploadClick={() => setUploadModalOpen(true)}
+          onUploadClick={() => {
+            setUploadModalOpen(true);
+            trackEvent("sky-upload-open", { source: "empty-state" });
+          }}
         />
       </main>
 
@@ -481,6 +521,7 @@ export function SkyJournalPage() {
             }
           }}
           onReanalyze={async () => {
+            trackEvent("photo-reanalyze");
             pushToast("Re-analyzing cloud patterns on ZeroGPU…", false, 15000);
             try {
               const updated = await reanalyzePhoto(getToken, selectedPhoto.id, 0.5);

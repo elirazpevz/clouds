@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { trackEvent } from "../lib/analytics";
 import {
   EXCLUDED_MASK_IDS,
   readMaskData,
@@ -209,7 +210,13 @@ export function PhotoModal({
               <button
                 className={`pill-toggle ${patternsVisible ? "active" : ""}`}
                 type="button"
-                onClick={() => setPatternsVisible((v) => !v)}
+                onClick={() => {
+                  setPatternsVisible((v) => {
+                    const next = !v;
+                    trackEvent("photo-mask-toggle", { visible: next });
+                    return next;
+                  });
+                }}
               >
                 {patternsVisible ? <><span className="sparkle">✦</span> Patterns On</> : "Patterns Off"}
               </button>

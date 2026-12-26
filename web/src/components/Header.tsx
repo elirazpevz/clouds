@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SignInButton, UserButton } from "@clerk/react";
 import { Link } from "@tanstack/react-router";
+import { trackEvent } from "../lib/analytics";
 import type { SkyState } from "../lib/types";
 
 interface Props {
@@ -133,8 +134,10 @@ export function Header({
                     type="button"
                     className={`preset-pill ${activePreset === p.label.toLowerCase() ? "active" : ""}`}
                     onClick={() => {
-                      setActivePreset(p.label.toLowerCase());
+                      const mode = p.label.toLowerCase();
+                      setActivePreset(mode);
                       onSelectHour(p.value === "live" ? null : p.value);
+                      trackEvent("atmosphere-preview", { mode });
                     }}
                   >
                     {p.label}

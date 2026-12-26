@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { trackEvent } from "../lib/analytics";
 import {
   completeObservatoryLevel,
   fetchEndlessQuestion,
@@ -247,6 +248,11 @@ export function ObservatoryView({ getToken, onToast }: Props) {
     try {
       const nextSession = await startObservatoryLevel(getToken, levelId);
       setSession(nextSession);
+      trackEvent("observatory-level-open", {
+        level_order: nextSession.level.order,
+        cloud_name: nextSession.level.cloud_name,
+        mode: nextSession.level.mode,
+      });
       setQIndex(0);
       setResults([]);
       setFeedback(null);
@@ -303,6 +309,14 @@ export function ObservatoryView({ getToken, onToast }: Props) {
       setCompletion(res);
       setState(res.state);
       setSubView("level-complete");
+      trackEvent("observatory-level-complete", {
+        level_order: session.level.order,
+        cloud_name: session.level.cloud_name,
+        score,
+        total: session.questions.length,
+        stars: res.stars,
+        passed: res.passed,
+      });
       if (res.unlocked_endless) {
         onToast("Open Sky Sanctuary unlocked! Every cloud genus is yours to explore.");
       }
@@ -328,6 +342,7 @@ export function ObservatoryView({ getToken, onToast }: Props) {
   }, [getToken, onToast]);
 
   const enterEndless = async () => {
+    trackEvent("observatory-endless-enter");
     setSubView("endless");
     await loadNextEndless();
   };
@@ -349,6 +364,12 @@ export function ObservatoryView({ getToken, onToast }: Props) {
         correct,
       });
       setState(res.state);
+      trackEvent("observatory-endless-answer", {
+        cloud_name: endlessQ.answer_cloud_name,
+        correct,
+        difficulty: endlessMode,
+        streak: res.state.endless.streak,
+      });
     } catch {
       // Keep calm UX even if telemetry save fails transiently
     }
@@ -451,7 +472,17 @@ export function ObservatoryView({ getToken, onToast }: Props) {
           </p>
 
           <div className="obs-briefing-actions">
-            <button type="button" className="btn-gold" onClick={() => setSubView("level-play")}>
+            <button
+              type="button"
+              className="btn-gold"
+              onClick={() => {
+                trackEvent("observatory-study-start", {
+                  level_order: lv.order,
+                  cloud_name: lv.cloud_name,
+                });
+                setSubView("level-play");
+              }}
+            >
               Begin Study →
             </button>
           </div>
@@ -500,7 +531,16 @@ export function ObservatoryView({ getToken, onToast }: Props) {
                   <button
                     type="button"
                     className={`obs-hint-btn ${studyRefOpen ? "active" : ""}`}
-                    onClick={() => setStudyRefOpen((v) => !v)}
+                    onClick={() => {
+                      setStudyRefOpen((v) => {
+                        const next = !v;
+                        trackEvent("observatory-study-guide-toggle", {
+                          cloud_name: session.level.cloud_name,
+                          open: next,
+                        });
+                        return next;
+                      });
+                    }}
                   >
                     {studyRefOpen ? `Hide ${session.level.cloud_name} Sketch` : `✦ Study Guide`}
                   </button>

@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/react";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
+import { identifySession } from "./lib/analytics";
 import type { TokenGetter } from "./lib/api";
 import { AppContext, type ToastItem } from "./lib/appContext";
 import { createAppRouter } from "./router";
@@ -57,7 +58,14 @@ export function AureliaAppInner({
 }
 
 export function ClerkWrappedApp() {
-  const { isLoaded, isSignedIn, getToken } = useAuth();
+  const { isLoaded, isSignedIn, userId, getToken } = useAuth();
+
+  useEffect(() => {
+    if (isLoaded && isSignedIn && userId) {
+      identifySession(userId);
+    }
+  }, [isLoaded, isSignedIn, userId]);
+
   return (
     <AureliaAppInner
       clerkEnabled={true}
