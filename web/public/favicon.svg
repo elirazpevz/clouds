@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="skyBg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a8cde9" />
+      <stop offset="46%" stop-color="#f7d3c6" />
+      <stop offset="100%" stop-color="#dec7ea" />
+    </linearGradient>
+    <linearGradient id="sunGrad" x1="20" y1="14" x2="44" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fff0c6" />
+      <stop offset="52%" stop-color="#f5c29d" />
+      <stop offset="100%" stop-color="#e8a4bf" />
+    </linearGradient>
+    <linearGradient id="goldRim" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f0d59b" />
+      <stop offset="50%" stop-color="#c9a156" />
+      <stop offset="100%" stop-color="#a87c34" />
+    </linearGradient>
+    <linearGradient id="cloudFill" x1="16" y1="26" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fffdf9" />
+      <stop offset="100%" stop-color="#fae9e1" />
+    </linearGradient>
+  </defs>
+
+  <!-- Pastel sunset rounded badge with brushed-gold rim -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#skyBg)" stroke="url(#goldRim)" stroke-width="2.5" />
+
+  <!-- Subtle sunlit halo -->
+  <circle cx="32" cy="27" r="16" fill="rgba(255, 245, 220, 0.35)" />
+
+  <!-- Glowing sunset sun -->
+  <circle cx="32" cy="27" r="11.5" fill="url(#sunGrad)" />
+
+  <!-- Tiny gold 4-point sparkles -->
+  <path d="M17 15.5l1.1 2.4 2.4 1.1-2.4 1.1-1.1 2.4-1.1-2.4-2.4-1.1 2.4-1.1z" fill="#fff8e4" opacity="0.95" />
+  <path d="M47 16l0.9 1.9 1.9 0.9-1.9 0.9-0.9 1.9-0.9-1.9-1.9-0.9 1.9-0.9z" fill="#f5d999" opacity="0.95" />
+
+  <!-- Sculpted ivory cloud with brushed-gold outline -->
+  <path
+    d="M19.2 46.5h26.4c5.1 0 9.2-3.9 9.2-8.7 0-4.4-3.4-8.1-7.8-8.6a12.3 12.3 0 0 0-23.3-1.8 9.6 9.6 0 0 0-4.5 19.1Z"
+    fill="url(#cloudFill)"
+    stroke="url(#goldRim)"
+    stroke-width="2.4"
+    stroke-linejoin="round"
+  />
+</svg>
