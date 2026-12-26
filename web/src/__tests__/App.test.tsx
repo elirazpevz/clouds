@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -86,13 +86,19 @@ describe("AureliaAppInner", () => {
 
       if (url.startsWith("/api/photos") && method === "GET") {
         const parsed = new URL(url, "http://localhost");
-        const cloud = parsed.searchParams.get("cloud") || "";
-        const mood = parsed.searchParams.get("color_mood") || "";
+        const clouds = (parsed.searchParams.get("cloud") || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const moods = (parsed.searchParams.get("color_mood") || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
         const q = (parsed.searchParams.get("q") || "").toLowerCase();
 
         const filtered = photosDb.filter((p) => {
-          if (cloud && !p.clouds.some((c) => c.code === cloud)) return false;
-          if (mood && p.color_mood !== mood) return false;
+          if (clouds.length > 0 && !p.clouds.some((c) => clouds.includes(c.code))) return false;
+          if (moods.length > 0 && !moods.includes(p.color_mood)) return false;
           if (q && !`${p.title} ${p.color_mood_label}`.toLowerCase().includes(q)) return false;
           return true;
         });
@@ -179,9 +185,15 @@ describe("AureliaAppInner", () => {
     );
     await screen.findByText("Apricot Evening Drift");
 
-    // Filter by cloud type
-    const cloudSelect = screen.getByDisplayValue("All cloud types");
-    await user.selectOptions(cloudSelect, "Cb");
+    // Reset button is always mounted and disabled before any filter is applied
+    const resetBtn = screen.getByRole("button", { name: "Reset" });
+    expect(resetBtn).toBeDisabled();
+
+    // Multi-select filter by cloud types via custom SoftSelect
+    const cloudTrigger = screen.getByRole("combobox", { name: "Filter by cloud type" });
+    await user.click(cloudTrigger);
+    await user.click(screen.getByRole("option", { name: "Cumulonimbus" }));
+    expect(resetBtn).toBeEnabled();
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         expect.stringContaining("/api/photos?cloud=Cb"),
@@ -191,7 +203,35 @@ describe("AureliaAppInner", () => {
     expect(await screen.findByText("Lilac Anvil Horizon")).toBeInTheDocument();
     expect(screen.queryByText("Apricot Evening Drift")).not.toBeInTheDocument();
 
+    // Add Cumulus to make it multi-select (Cb,Cu) — both photos appear
+    await user.click(screen.getByRole("option", { name: "Cumulus" }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining("/api/photos?cloud=Cb%2CCu"),
+        expect.anything()
+      );
+    });
+    expect(await screen.findByText("Apricot Evening Drift")).toBeInTheDocument();
+    expect(screen.getByText("Lilac Anvil Horizon")).toBeInTheDocument();
+    expect(cloudTrigger).toHaveTextContent("+1");
+
     // Reset
+    await user.keyboard("{Escape}");
+    await user.click(resetBtn);
+    expect(resetBtn).toBeDisabled();
+    expect(await screen.findByText("Apricot Evening Drift")).toBeInTheDocument();
+
+    // Filter by sunset mood via custom SoftSelect
+    const moodTrigger = screen.getByRole("combobox", { name: "Filter by sunset mood" });
+    await user.click(moodTrigger);
+    await user.click(screen.getByRole("option", { name: "Rose Lavender" }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining("color_mood=rose_lavender"),
+        expect.anything()
+      );
+    });
+    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Reset" }));
     expect(await screen.findByText("Apricot Evening Drift")).toBeInTheDocument();
 
@@ -216,13 +256,38 @@ describe("AureliaAppInner", () => {
     });
   });
 
-  it("validates non-image uploads and uploads valid image files via FormData", async () => {
-    const { container } = render(
+  it("validates non-image uploads and runs progressive 3-stage upload (preview → upload → prediction)", async () => {
+    let resolveUpload!: (res: Response) => void;
+    let resolveAnalyze!: (res: Response) => void;
+    const uploadDeferred = new Promise<Response>((res) => { resolveUpload = res; });
+    const analyzeDeferred = new Promise<Response>((res) => { resolveAnalyze = res; });
+
+    const baseImpl = fetchMock.getMockImplementation()! as (
+      input: RequestInfo | URL,
+      init?: RequestInit
+    ) => Promise<Response>;
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = (init?.method || "GET").toUpperCase();
+      if (url === "/api/photos/upload?defer_analysis=1" && method === "POST") {
+        return uploadDeferred;
+      }
+      if (url === "/api/photos/photo-new/reanalyze" && method === "POST") {
+        return analyzeDeferred;
+      }
+      return baseImpl(input, init);
+    });
+
+    const user = userEvent.setup();
+    render(
       <AureliaAppInner clerkEnabled={true} signedIn={true} getToken={async () => "test-token"} />
     );
     await screen.findByText("Apricot Evening Drift");
 
-    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    // Open Upload Dialog via header button
+    await user.click(screen.getByRole("button", { name: /upload skies/i }));
+    expect(await screen.findByRole("dialog", { name: /upload sky photographs/i })).toBeInTheDocument();
+    const fileInput = screen.getByLabelText("Choose sky image files") as HTMLInputElement;
 
     // Invalid file
     const badFile = new File(["hello"], "notes.txt", { type: "text/plain" });
@@ -230,16 +295,111 @@ describe("AureliaAppInner", () => {
     expect(await screen.findByText(/please choose image files/i)).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/upload"))).toBe(false);
 
-    // Valid image file
-    const goodFile = new File([new Uint8Array([0xff, 0xd8, 0xff])], "sunset.jpg", { type: "image/jpeg" });
-    fireEvent.change(fileInput, { target: { files: [goodFile] } });
+    // Re-open Upload Dialog and choose a valid image file
+    await user.click(screen.getByRole("button", { name: /upload skies/i }));
+    const goodInput = screen.getByLabelText("Choose sky image files") as HTMLInputElement;
+    const goodFile = new File([new Uint8Array([0xff, 0xd8, 0xff])], "sunset.jpg", {
+      type: "image/jpeg",
+      lastModified: Date.UTC(2026, 11, 22),
+    });
+    fireEvent.change(goodInput, { target: { files: [goodFile] } });
+    expect(screen.queryByRole("dialog", { name: /upload sky photographs/i })).not.toBeInTheDocument();
 
-    expect(await screen.findByText(/Added "Fresh Sunset Upload" to your sky gallery\./i)).toBeInTheDocument();
-    expect(await screen.findByLabelText("Photo title")).toHaveValue("Fresh Sunset Upload");
+    const optimisticCard = await screen.findByRole("button", { name: "Open Sunset" });
+    expect(optimisticCard).toHaveAttribute("aria-busy", "true");
+    expect(within(optimisticCard).getByText("Uploading…")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    const uploadCall = fetchMock.mock.calls.find(([url]) => String(url) === "/api/photos/upload");
+    const uploadCall = fetchMock.mock.calls.find(([url]) => String(url) === "/api/photos/upload?defer_analysis=1");
     expect(uploadCall).toBeTruthy();
     expect(uploadCall![1]?.body).toBeInstanceOf(FormData);
+
+    // Stage 1 resolves: card updates in-place with server title and moves to "Predicting clouds…"
+    const savedPending: SkyPhoto = {
+      ...MOCK_PHOTOS[0],
+      id: "photo-new",
+      title: "Fresh Sunset Upload",
+      original_filename: "sunset.jpg",
+      captured_date: "2026-12-21",
+      color_mood: "pending",
+      color_mood_label: "Analyzing…",
+      color_mood_hex: "#E5C683",
+      palette: [],
+      clouds: [],
+      global_top3: [],
+      total_cloud_cover: 0,
+      engine_mode: "pending",
+    };
+    resolveUpload(jsonResponse({ created: [savedPending], errors: [] }));
+
+    const analyzingCard = await screen.findByRole("button", { name: "Open Fresh Sunset Upload" });
+    expect(analyzingCard).toHaveAttribute("aria-busy", "true");
+    expect(within(analyzingCard).getByText("Predicting clouds…")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Stage 2 resolves: card updates in-place with mood, palette, and cloud tags (modal stays closed)
+    const analyzedPhoto: SkyPhoto = {
+      ...MOCK_PHOTOS[0],
+      id: "photo-new",
+      title: "Fresh Sunset Upload",
+      original_filename: "sunset.jpg",
+      captured_date: "2026-12-21",
+    };
+    resolveAnalyze(jsonResponse(analyzedPhoto));
+
+    await waitFor(() => {
+      const readyCard = screen.getByRole("button", { name: "Open Fresh Sunset Upload" });
+      expect(readyCard).toHaveAttribute("aria-busy", "false");
+      expect(within(readyCard).getByText("Golden Peach")).toBeInTheDocument();
+      expect(within(readyCard).getByText("Cumulus")).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByText(/Cloud patterns ready for "Fresh Sunset Upload"\./i)).toBeInTheDocument();
+  });
+
+  it("keeps uploaded photo in gallery with error state when prediction fails", async () => {
+    const baseImpl = fetchMock.getMockImplementation()! as (
+      input: RequestInfo | URL,
+      init?: RequestInit
+    ) => Promise<Response>;
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = (init?.method || "GET").toUpperCase();
+      if (url === "/api/photos/upload?defer_analysis=1" && method === "POST") {
+        const savedPending: SkyPhoto = {
+          ...MOCK_PHOTOS[2],
+          id: "photo-fail",
+          title: "Cloudy Horizon",
+          color_mood: "pending",
+          color_mood_label: "Analyzing…",
+          palette: [],
+          clouds: [],
+          engine_mode: "pending",
+        };
+        return jsonResponse({ created: [savedPending], errors: [] });
+      }
+      if (url === "/api/photos/photo-fail/reanalyze" && method === "POST") {
+        return jsonResponse({ error: "ZeroGPU busy" }, 500);
+      }
+      return baseImpl(input, init);
+    });
+
+    const user = userEvent.setup();
+    render(
+      <AureliaAppInner clerkEnabled={true} signedIn={true} getToken={async () => "test-token"} />
+    );
+    await screen.findByText("Apricot Evening Drift");
+
+    await user.click(screen.getByRole("button", { name: /upload skies/i }));
+    const fileInput = screen.getByLabelText("Choose sky image files") as HTMLInputElement;
+    const goodFile = new File([new Uint8Array([0xff, 0xd8, 0xff])], "cloudy.jpg", { type: "image/jpeg" });
+    fireEvent.change(fileInput, { target: { files: [goodFile] } });
+
+    const errorCard = await screen.findByRole("button", { name: "Open Cloudy Horizon" });
+    await waitFor(() => {
+      expect(within(errorCard).getByText("! Prediction failed")).toBeInTheDocument();
+    });
+    expect(await screen.findByText(/Prediction failed for "Cloudy Horizon"/i)).toBeInTheDocument();
   });
 
   it("supports full modal CRUD: open, rename, reanalyze, and delete", async () => {
@@ -273,9 +433,19 @@ describe("AureliaAppInner", () => {
       expect.objectContaining({ method: "POST" })
     );
 
-    // Delete (DELETE)
+    // Delete opens custom ConfirmDialog (not window.confirm)
     await user.click(screen.getByTitle("Delete photo"));
-    expect(confirmSpy).toHaveBeenCalled();
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+
+    // Cancel keeps both photo and modal
+    await user.click(screen.getByRole("button", { name: "Keep Photo" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Photo title")).toBeInTheDocument();
+
+    // Confirm actually deletes
+    await user.click(screen.getByTitle("Delete photo"));
+    await user.click(await screen.findByRole("button", { name: "Delete Sky" }));
     expect(await screen.findByText("Sky photo removed.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Photo title")).not.toBeInTheDocument();
     expect(screen.getByText("2 skies")).toBeInTheDocument();

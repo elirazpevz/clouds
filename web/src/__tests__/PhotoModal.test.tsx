@@ -28,6 +28,7 @@ describe("PhotoModal", () => {
     expect(screen.getByText("Golden Peach")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Cumulus" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Cirrus" })).toBeInTheDocument();
+    expect(document.querySelector(".code-badge")).not.toBeInTheDocument();
     expect(screen.getByText("31.2%")).toBeInTheDocument();
     expect(screen.getByText("91%")).toBeInTheDocument();
   });
@@ -35,6 +36,22 @@ describe("PhotoModal", () => {
   it("displays open clear-sky fallback card when no clouds are detected", () => {
     renderModal({ photo: MOCK_PHOTOS[2] });
     expect(screen.getByText(/serene, open sky/i)).toBeInTheDocument();
+  });
+
+  it("displays analyzing banner and skeleton field guide when engine_mode is pending", () => {
+    renderModal({
+      photo: {
+        ...MOCK_PHOTOS[2],
+        color_mood: "pending",
+        color_mood_label: "Analyzing…",
+        palette: [],
+        engine_mode: "pending",
+        upload_stage: "analyzing",
+      },
+    });
+    expect(screen.getByText("Predicting cloud formations…")).toBeInTheDocument();
+    expect(screen.getByText("Analyzing cloud formations…")).toBeInTheDocument();
+    expect(screen.queryByText(/serene, open sky/i)).not.toBeInTheDocument();
   });
 
   it("saves edited title on blur and skips saving unchanged title", async () => {
@@ -83,8 +100,8 @@ describe("PhotoModal", () => {
     const user = userEvent.setup();
     renderModal();
 
-    const cuPill = screen.getByRole("button", { name: /Cu · Cumulus/i });
-    const ciPill = screen.getByRole("button", { name: /Ci · Cirrus/i });
+    const cuPill = screen.getByRole("button", { name: "Cumulus" });
+    const ciPill = screen.getByRole("button", { name: "Cirrus" });
 
     await user.hover(cuPill);
     expect(cuPill).toHaveClass("spotlight");

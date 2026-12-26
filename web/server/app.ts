@@ -132,14 +132,20 @@ app.get("/api/media/:id/:kind", async (c) => {
 // Protected per-user endpoints
 app.get("/api/photos", requireAuth, async (c) => {
   const userId = c.get("userId");
-  const cloudFilter = c.req.query("cloud")?.trim() || "";
-  const moodFilter = c.req.query("color_mood")?.trim() || "";
+  const cloudCodes = (c.req.query("cloud") || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const moodKeys = (c.req.query("color_mood") || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
   const q = c.req.query("q")?.trim().toLowerCase() || "";
 
   const allRows = await getPhotoRepo().listByUser(userId);
   const filtered = allRows.filter((row) => {
-    if (cloudFilter && !row.clouds.some((cl) => cl.code === cloudFilter)) return false;
-    if (moodFilter && row.colorMood !== moodFilter) return false;
+    if (cloudCodes.length > 0 && !row.clouds.some((cl) => cloudCodes.includes(cl.code))) return false;
+    if (moodKeys.length > 0 && !moodKeys.includes(row.colorMood)) return false;
     if (q) {
       const hay = [
         row.title,
@@ -175,6 +181,7 @@ app.post("/api/photos/upload", requireAuth, async (c) => {
     typeof form["captured_date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(form["captured_date"])
       ? form["captured_date"]
       : null;
+  const deferAnalysis = c.req.query("defer_analysis") === "1" || form["defer_analysis"] === "1";
 
   const repo = getPhotoRepo();
   const storage = getMediaStorage();
@@ -202,12 +209,48 @@ app.post("/api/photos/upload", requireAuth, async (c) => {
         .jpeg({ quality: 85 })
         .toBuffer();
 
-      const analysis = await analyzeWithHfSpace(origBuf, "image/jpeg", 0.5);
-
       const id = randomUUID().replace(/-/g, "").slice(0, 12);
       const imageKey = `users/${userId}/originals/${id}.jpg`;
       const thumbKey = `users/${userId}/thumbs/${id}.jpg`;
       const maskKey = `users/${userId}/masks/${id}.png`;
+
+      if (deferAnalysis) {
+        await Promise.all([
+          storage.putObject(imageKey, origBuf, "image/jpeg"),
+          storage.putObject(thumbKey, thumbBuf, "image/jpeg"),
+        ]);
+
+        const row = await repo.insert({
+          id,
+          userId,
+          title: titleFromFilename(file.name),
+          originalFilename: file.name,
+          capturedDate,
+          uploadedAt: new Date().toISOString(),
+          width: w,
+          height: h,
+          colorMood: "pending",
+          colorMoodLabel: "Analyzing…",
+          colorMoodHex: "#E5C683",
+          dominantHue: 0,
+          warmth: 0,
+          palette: [],
+          primaryCloudId: null,
+          primaryCloudCode: null,
+          totalCloudCover: 0,
+          clouds: [],
+          globalTop3: [],
+          engineMode: "pending",
+          imageKey,
+          thumbKey,
+          maskKey,
+        });
+
+        created.push(serializePhoto(row, true));
+        continue;
+      }
+
+      const analysis = await analyzeWithHfSpace(origBuf, "image/jpeg", 0.5);
 
       await Promise.all([
         storage.putObject(imageKey, origBuf, "image/jpeg"),

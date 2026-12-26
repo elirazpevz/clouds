@@ -40,6 +40,8 @@ export interface DetectedCloud {
   guide?: CloudCatalogEntry | null;
 }
 
+export type UploadStage = "uploading" | "analyzing" | "error";
+
 export interface SkyPhoto {
   id: string;
   title: string;
@@ -63,6 +65,8 @@ export interface SkyPhoto {
   image_url: string;
   thumb_url: string;
   mask_url: string;
+  upload_stage?: UploadStage;
+  upload_error?: string;
 }
 
 export interface SkyState {

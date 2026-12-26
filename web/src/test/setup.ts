@@ -98,3 +98,15 @@ if (typeof globalThis.requestAnimationFrame !== "function") {
 if (typeof globalThis.cancelAnimationFrame !== "function") {
   globalThis.cancelAnimationFrame = (id: number) => window.clearTimeout(id);
 }
+
+let mockBlobCounter = 0;
+Object.defineProperty(URL, "createObjectURL", {
+  writable: true,
+  configurable: true,
+  value: vi.fn(() => `blob:http://localhost/mock-${++mockBlobCounter}`),
+});
+Object.defineProperty(URL, "revokeObjectURL", {
+  writable: true,
+  configurable: true,
+  value: vi.fn(),
+});

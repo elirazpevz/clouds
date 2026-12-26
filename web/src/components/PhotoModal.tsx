@@ -11,6 +11,7 @@ import { PatternSwatch } from "./PatternSwatch";
 interface Props {
   photo: SkyPhoto;
   cloudById: Map<number, CloudCatalogEntry>;
+  disableEscape?: boolean;
   onClose: () => void;
   onSaveMeta: (patch: { title?: string; captured_date?: string }) => Promise<void>;
   onReanalyze: () => Promise<void>;
@@ -20,6 +21,7 @@ interface Props {
 export function PhotoModal({
   photo,
   cloudById,
+  disableEscape = false,
   onClose,
   onSaveMeta,
   onReanalyze,
@@ -35,6 +37,7 @@ export function PhotoModal({
   const [maskData, setMaskData] = useState<MaskData | null>(null);
   const [tooltip, setTooltip] = useState<{ text: string; x: number; y: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const isAnalyzing = photo.upload_stage === "analyzing" || photo.engine_mode === "pending";
 
   useEffect(() => {
     setTitle(photo.title);
@@ -42,6 +45,10 @@ export function PhotoModal({
     setSpotlightId(null);
     setLockedId(null);
     setMaskData(null);
+
+    if (isAnalyzing || !photo.mask_url) {
+      return;
+    }
 
     let cancelled = false;
     const img = new Image();
@@ -53,7 +60,7 @@ export function PhotoModal({
     return () => {
       cancelled = true;
     };
-  }, [photo]);
+  }, [photo, isAnalyzing]);
 
   useEffect(() => {
     if (!maskData || !canvasRef.current) return;
@@ -71,7 +78,7 @@ export function PhotoModal({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !disableEscape) onClose();
     };
     window.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
@@ -80,7 +87,7 @@ export function PhotoModal({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [onClose]);
+  }, [onClose, disableEscape]);
 
   const handleCanvasMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!maskData || !canvasRef.current) return;
@@ -98,7 +105,7 @@ export function PhotoModal({
       return;
     }
     setTooltip({
-      text: `${info.code} · ${info.name} (${info.pattern_name})`,
+      text: `${info.name} (${info.pattern_name})`,
       x: e.clientX - rect.left,
       y: e.clientY - rect.top,
     });
@@ -183,6 +190,12 @@ export function PhotoModal({
                 onMouseMove={handleCanvasMove}
                 onMouseLeave={() => setTooltip(null)}
               />
+              {isAnalyzing && (
+                <div className="modal-analyzing-pill" role="status">
+                  <span className="status-spinner" aria-hidden="true" />
+                  <span>Predicting cloud formations…</span>
+                </div>
+              )}
               {tooltip && (
                 <div className="hover-tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
                   {tooltip.text}
@@ -244,7 +257,7 @@ export function PhotoModal({
                     }}
                   >
                     <PatternSwatch classId={c.taxonomy_id} size={36} />
-                    <span>{c.code} &middot; {c.name}</span>
+                    <span>{c.name}</span>
                   </button>
                 );
               })}
@@ -261,7 +274,19 @@ export function PhotoModal({
               Only detected cloud formations wear a pattern — hover or tap a card to spotlight it across the sky above.
             </p>
             <div className="guide-grid">
-              {photo.clouds.length === 0 ? (
+              {isAnalyzing ? (
+                <div className="guide-card guide-card-skeleton" role="status" aria-busy="true">
+                  <div className="guide-skeleton-head">
+                    <span className="status-spinner" aria-hidden="true" />
+                    <strong>Analyzing cloud formations…</strong>
+                  </div>
+                  <p className="guide-summary">
+                    Mapping cloud types, sky coverage, and sunset palette on ZeroGPU…
+                  </p>
+                  <div className="skeleton-bar guide-skeleton-bar" aria-hidden="true" />
+                  <div className="skeleton-bar guide-skeleton-bar short" aria-hidden="true" />
+                </div>
+              ) : photo.clouds.length === 0 ? (
                 <div className="guide-card">
                   <p className="guide-summary">
                     This photograph captures a serene, open sky with no prominent cloud formations detected above the threshold.
@@ -287,7 +312,6 @@ export function PhotoModal({
                         <PatternSwatch classId={c.taxonomy_id} className="guide-swatch" size={96} />
                         <div className="guide-title-wrap">
                           <div className="guide-eyebrow">
-                            <span className="code-badge">{c.code}</span>
                             <span className="pattern-label">Pattern: {g?.pattern_name ?? "Custom Veil"}</span>
                           </div>
                           <h3>{g?.name ?? c.name}</h3>

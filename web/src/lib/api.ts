@@ -28,11 +28,11 @@ export async function fetchCatalog(): Promise<CatalogResponse> {
 
 export async function fetchPhotos(
   getToken: TokenGetter,
-  filters: { cloud?: string; colorMood?: string; q?: string }
+  filters: { cloud?: string[]; colorMood?: string[]; q?: string }
 ): Promise<{ count: number; total_in_library: number; photos: SkyPhoto[] }> {
   const params = new URLSearchParams();
-  if (filters.cloud) params.set("cloud", filters.cloud);
-  if (filters.colorMood) params.set("color_mood", filters.colorMood);
+  if (filters.cloud && filters.cloud.length > 0) params.set("cloud", filters.cloud.join(","));
+  if (filters.colorMood && filters.colorMood.length > 0) params.set("color_mood", filters.colorMood.join(","));
   if (filters.q) params.set("q", filters.q);
   const url = "/api/photos" + (params.toString() ? `?${params}` : "");
   const res = await authedFetch(url, getToken);
@@ -54,11 +54,15 @@ export async function fetchPhotoDetail(
 
 export async function uploadSkyFiles(
   getToken: TokenGetter,
-  files: File[]
+  files: File[],
+  options?: { deferAnalysis?: boolean }
 ): Promise<{ created: SkyPhoto[]; errors: { filename: string; error: string }[] }> {
   const form = new FormData();
   files.forEach((f) => form.append("files", f));
-  const res = await authedFetch("/api/photos/upload", getToken, {
+  const url = options?.deferAnalysis
+    ? "/api/photos/upload?defer_analysis=1"
+    : "/api/photos/upload";
+  const res = await authedFetch(url, getToken, {
     method: "POST",
     body: form,
   });

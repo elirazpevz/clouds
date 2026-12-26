@@ -1,4 +1,4 @@
-import type { CatalogResponse, SkyPhoto, ViewMode } from "../lib/types";
+import type { CatalogResponse, SkyPhoto, UploadStage, ViewMode } from "../lib/types";
 import { PatternSwatch } from "./PatternSwatch";
 
 interface Props {
@@ -34,46 +34,105 @@ function formatMonthHeading(key: string): string {
   });
 }
 
+function getUploadStage(photo: SkyPhoto): UploadStage | null {
+  if (photo.upload_stage) return photo.upload_stage;
+  if (photo.engine_mode === "pending") return "analyzing";
+  return null;
+}
+
 function SkyCard({ photo, onOpen }: { photo: SkyPhoto; onOpen: (id: string) => void }) {
+  const stage = getUploadStage(photo);
+  const isUploading = stage === "uploading";
+  const isAnalyzing = stage === "analyzing";
+  const isError = stage === "error";
+  const isPending = isUploading || isAnalyzing;
+
+  const classes = ["sky-card"];
+  if (stage) classes.push("is-pending", `is-${stage}`);
+
+  const handleActivate = () => {
+    if (isUploading) return;
+    onOpen(photo.id);
+  };
+
   return (
     <article
-      className="sky-card"
-      onClick={() => onOpen(photo.id)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen(photo.id);
-        }
-      }}
-      tabIndex={0}
+      className={classes.join(" ")}
+      onClick={isUploading ? undefined : handleActivate}
+      onKeyDown={
+        isUploading
+          ? undefined
+          : (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                handleActivate();
+              }
+            }
+      }
+      tabIndex={isUploading ? -1 : 0}
       role="button"
       aria-label={`Open ${photo.title}`}
+      aria-busy={isPending}
+      aria-disabled={isUploading ? "true" : undefined}
     >
       <div className="sky-card-media">
-        <img src={photo.thumb_url} alt={photo.title} loading="lazy" />
+        {photo.thumb_url ? (
+          <img src={photo.thumb_url} alt={photo.title} loading="lazy" />
+        ) : (
+          <div className="sky-card-media-placeholder" aria-hidden="true" />
+        )}
         <div className="card-veil" />
-        <span className="card-floating-mood">
-          <span className="mood-swatch" style={{ background: photo.color_mood_hex }} />
-          {photo.color_mood_label}
-        </span>
-        <span className="card-floating-hint">✦ Inspect patterns</span>
+        {isPending ? (
+          <span className="card-floating-mood card-status-pill">
+            <span className="status-spinner" aria-hidden="true" />
+            {isUploading ? "Uploading…" : "Predicting clouds…"}
+          </span>
+        ) : isError ? (
+          <span className="card-floating-mood card-status-pill card-status-error">
+            ! Prediction failed
+          </span>
+        ) : (
+          <span className="card-floating-mood">
+            <span className="mood-swatch" style={{ background: photo.color_mood_hex }} />
+            {photo.color_mood_label}
+          </span>
+        )}
+        {!isUploading && (
+          <span className="card-floating-hint">
+            {isAnalyzing ? "✦ Predicting…" : isError ? "✦ Retry analysis" : "✦ Inspect patterns"}
+          </span>
+        )}
       </div>
       <div className="sky-card-body">
         <div className="sky-card-top">
           <h3 className="sky-card-title">{photo.title}</h3>
           <span className="sky-card-date">{formatReadableDate(photo.captured_date)}</span>
         </div>
-        <div className="sky-card-palette">
-          {(photo.palette || []).map((hex, i) => (
-            <span key={`${hex}-${i}`} style={{ background: hex }} title={hex} />
-          ))}
-        </div>
+        {isPending && (!photo.palette || photo.palette.length === 0) ? (
+          <div className="sky-card-palette skeleton-bar" aria-label="Analyzing palette" />
+        ) : (
+          <div className="sky-card-palette">
+            {(photo.palette || []).map((hex, i) => (
+              <span key={`${hex}-${i}`} style={{ background: hex }} title={hex} />
+            ))}
+          </div>
+        )}
         <div className="sky-card-tags">
-          {photo.clouds.length > 0 ? (
+          {isPending ? (
+            <>
+              <span className="cloud-tag cloud-tag-status">
+                {isUploading ? "Uploading photo…" : "Mapping clouds…"}
+              </span>
+              <span className="cloud-tag skeleton-pill" aria-hidden="true" />
+              <span className="cloud-tag skeleton-pill skeleton-pill-sm" aria-hidden="true" />
+            </>
+          ) : isError ? (
+            <span className="cloud-tag cloud-tag-error">Retry analysis</span>
+          ) : photo.clouds.length > 0 ? (
             photo.clouds.slice(0, 3).map((c) => (
               <span className="cloud-tag" key={c.taxonomy_id}>
                 <PatternSwatch classId={c.taxonomy_id} size={24} />
-                <span>{c.code} {c.name}</span>
+                <span>{c.name}</span>
               </span>
             ))
           ) : (
@@ -164,14 +223,32 @@ export function GalleryView({
   }
 
   if (viewMode === "color") {
+    const pendingList: SkyPhoto[] = [];
     const groups = new Map<string, SkyPhoto[]>();
     for (const p of photos) {
+      if (getUploadStage(p) !== null) {
+        pendingList.push(p);
+        continue;
+      }
       const list = groups.get(p.color_mood) ?? [];
       list.push(p);
       groups.set(p.color_mood, list);
     }
     return (
       <>
+        {pendingList.length > 0 && (
+          <section className="group-section">
+            <div className="group-header">
+              <h2><span className="status-spinner" aria-hidden="true" /> Analyzing Skies</h2>
+              <span className="group-sub">Uploading &amp; sampling sunset hues</span>
+              <span className="group-line" />
+              <span className="group-badge">{pendingList.length}</span>
+            </div>
+            <div className="gallery-grid">
+              {pendingList.map((p) => <SkyCard key={p.id} photo={p} onOpen={onOpenPhoto} />)}
+            </div>
+          </section>
+        )}
         {catalog.color_moods
           .filter((m) => groups.has(m.key))
           .map((m) => {
@@ -198,8 +275,13 @@ export function GalleryView({
   }
 
   // By Cloud Type
+  const pendingList: SkyPhoto[] = [];
   const groups = new Map<number | "clear", SkyPhoto[]>();
   for (const p of photos) {
+    if (getUploadStage(p) !== null) {
+      pendingList.push(p);
+      continue;
+    }
     if (p.clouds.length === 0) {
       const list = groups.get("clear") ?? [];
       list.push(p);
@@ -214,6 +296,19 @@ export function GalleryView({
   }
   return (
     <>
+      {pendingList.length > 0 && (
+        <section className="group-section">
+          <div className="group-header">
+            <h2><span className="status-spinner" aria-hidden="true" /> Analyzing Formations</h2>
+            <span className="group-sub">Detecting cloud genera &amp; bespoke patterns</span>
+            <span className="group-line" />
+            <span className="group-badge">{pendingList.length}</span>
+          </div>
+          <div className="gallery-grid">
+            {pendingList.map((p) => <SkyCard key={p.id} photo={p} onOpen={onOpenPhoto} />)}
+          </div>
+        </section>
+      )}
       {catalog.clouds
         .filter((c) => groups.has(c.id))
         .map((info) => {
@@ -224,7 +319,6 @@ export function GalleryView({
                 <h2>
                   <PatternSwatch classId={info.id} className="group-pattern-swatch" size={44} />
                   {info.name}
-                  <span className="code-badge">{info.code}</span>
                 </h2>
                 <span className="group-sub">{info.altitude_band} &middot; {info.latin}</span>
                 <span className="group-line" />

@@ -49,8 +49,9 @@ describe("GalleryView", () => {
 
     expect(screen.getByText("Apricot Evening Drift")).toBeInTheDocument();
     expect(screen.getByText("Golden Peach")).toBeInTheDocument();
-    expect(screen.getByText("Cu Cumulus")).toBeInTheDocument();
-    expect(screen.getByText("Ci Cirrus")).toBeInTheDocument();
+    expect(screen.getByText("Cumulus")).toBeInTheDocument();
+    expect(screen.getByText("Cirrus")).toBeInTheDocument();
+    expect(screen.queryByText("Cu Cumulus")).not.toBeInTheDocument();
     expect(screen.getByText("Clear Sky")).toBeInTheDocument();
 
     const card1 = screen.getByRole("button", { name: "Open Apricot Evening Drift" });
@@ -102,6 +103,7 @@ describe("GalleryView", () => {
     const { container } = renderGallery({ viewMode: "cloud" });
     const sections = Array.from(container.querySelectorAll(".group-section"));
     expect(sections).toHaveLength(4);
+    expect(container.querySelector(".code-badge")).not.toBeInTheDocument();
 
     // Multi-cloud photo-1 appears in both Cumulus and Cirrus
     const cumulusSection = sections[0] as HTMLElement;
@@ -114,5 +116,92 @@ describe("GalleryView", () => {
     expect(within(cbSection).getByText("Lilac Anvil Horizon")).toBeInTheDocument();
     expect(within(clearSection).getByRole("heading", { name: "Open Clear Skies" })).toBeInTheDocument();
     expect(within(clearSection).getByText("Still Morning Glass")).toBeInTheDocument();
+  });
+
+  it("renders uploading and analyzing skeleton cards and handles click guards", async () => {
+    const user = userEvent.setup();
+    const uploadingPhoto = {
+      ...MOCK_PHOTOS[2],
+      id: "temp-1",
+      title: "Evening Horizon",
+      thumb_url: "",
+      palette: [],
+      color_mood: "pending",
+      color_mood_label: "Uploading…",
+      engine_mode: "pending",
+      upload_stage: "uploading" as const,
+    };
+    const analyzingPhoto = {
+      ...MOCK_PHOTOS[2],
+      id: "saved-2",
+      title: "Pink Dusk Veil",
+      palette: [],
+      color_mood: "pending",
+      color_mood_label: "Analyzing…",
+      engine_mode: "pending",
+      upload_stage: "analyzing" as const,
+    };
+
+    const { props } = renderGallery({ photos: [uploadingPhoto, analyzingPhoto] });
+
+    const uploadingCard = screen.getByRole("button", { name: "Open Evening Horizon" });
+    expect(uploadingCard).toHaveAttribute("aria-busy", "true");
+    expect(uploadingCard).toHaveAttribute("aria-disabled", "true");
+    expect(within(uploadingCard).getByText("Uploading…")).toBeInTheDocument();
+    expect(within(uploadingCard).getByText("Uploading photo…")).toBeInTheDocument();
+    expect(within(uploadingCard).queryByText("Clear Sky")).not.toBeInTheDocument();
+
+    await user.click(uploadingCard);
+    expect(props.onOpenPhoto).not.toHaveBeenCalled();
+
+    const analyzingCard = screen.getByRole("button", { name: "Open Pink Dusk Veil" });
+    expect(analyzingCard).toHaveAttribute("aria-busy", "true");
+    expect(within(analyzingCard).getByText("Predicting clouds…")).toBeInTheDocument();
+    expect(within(analyzingCard).getByText("Mapping clouds…")).toBeInTheDocument();
+
+    await user.click(analyzingCard);
+    expect(props.onOpenPhoto).toHaveBeenCalledWith("saved-2");
+  });
+
+  it("groups pending photos into Analyzing Skies and Analyzing Formations sections", () => {
+    const pendingPhoto = {
+      ...MOCK_PHOTOS[2],
+      id: "saved-pending",
+      title: "Pending Sunset",
+      palette: [],
+      color_mood: "pending",
+      color_mood_label: "Analyzing…",
+      engine_mode: "pending",
+      upload_stage: "analyzing" as const,
+    };
+
+    const { container, rerender } = renderGallery({
+      photos: [pendingPhoto, ...MOCK_PHOTOS],
+      viewMode: "color",
+    });
+
+    let sections = Array.from(container.querySelectorAll(".group-section"));
+    expect(within(sections[0] as HTMLElement).getByRole("heading", { name: /analyzing skies/i })).toBeInTheDocument();
+    expect(within(sections[0] as HTMLElement).getByText("Pending Sunset")).toBeInTheDocument();
+
+    rerender(
+      <GalleryView
+        photos={[pendingPhoto, ...MOCK_PHOTOS]}
+        catalog={MOCK_CATALOG}
+        viewMode="cloud"
+        loading={false}
+        hasFilters={false}
+        onOpenPhoto={vi.fn()}
+        onResetFilters={vi.fn()}
+        onUploadClick={vi.fn()}
+      />
+    );
+
+    sections = Array.from(container.querySelectorAll(".group-section"));
+    expect(within(sections[0] as HTMLElement).getByRole("heading", { name: /analyzing formations/i })).toBeInTheDocument();
+    expect(within(sections[0] as HTMLElement).getByText("Pending Sunset")).toBeInTheDocument();
+    const clearSection = sections[sections.length - 1] as HTMLElement;
+    expect(within(clearSection).getByRole("heading", { name: "Open Clear Skies" })).toBeInTheDocument();
+    expect(within(clearSection).queryByText("Pending Sunset")).not.toBeInTheDocument();
   });
 });
