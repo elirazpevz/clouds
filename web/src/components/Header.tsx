@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { SignInButton, UserButton } from "@clerk/react";
-import type { AppSection, SkyState } from "../lib/types";
+import { Link } from "@tanstack/react-router";
+import type { SkyState } from "../lib/types";
 
 interface Props {
   skyState: SkyState | null;
   onSelectHour: (hour: number | null) => void;
   clerkEnabled: boolean;
+  authLoaded?: boolean;
   signedIn: boolean;
-  activeSection?: AppSection;
-  onSectionChange?: (section: AppSection) => void;
+  showNav?: boolean;
 }
 
 const PRESETS: { label: string; value: number | "live" }[] = [
@@ -23,9 +24,9 @@ export function Header({
   skyState,
   onSelectHour,
   clerkEnabled,
+  authLoaded = true,
   signedIn,
-  activeSection = "journal",
-  onSectionChange,
+  showNav = true,
 }: Props) {
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [activePreset, setActivePreset] = useState<string>("live");
@@ -82,24 +83,27 @@ export function Header({
       </div>
 
       <div className="header-actions">
-        {signedIn && onSectionChange && (
+        {showNav && !authLoaded && (
+          <span className="section-switch-skeleton" aria-hidden="true" />
+        )}
+
+        {showNav && authLoaded && signedIn && (
           <nav className="section-switch" aria-label="Primary navigation">
-            <button
-              type="button"
-              className={`section-switch-btn ${activeSection === "journal" ? "active" : ""}`}
-              aria-current={activeSection === "journal" ? "page" : undefined}
-              onClick={() => onSectionChange("journal")}
+            <Link
+              to="/"
+              activeOptions={{ exact: true }}
+              className="section-switch-btn"
+              activeProps={{ className: "section-switch-btn active", "aria-current": "page" }}
             >
               Sky Journal
-            </button>
-            <button
-              type="button"
-              className={`section-switch-btn ${activeSection === "observatory" ? "active" : ""}`}
-              aria-current={activeSection === "observatory" ? "page" : undefined}
-              onClick={() => onSectionChange("observatory")}
+            </Link>
+            <Link
+              to="/observatory"
+              className="section-switch-btn"
+              activeProps={{ className: "section-switch-btn active", "aria-current": "page" }}
             >
               <span aria-hidden="true">✦</span> Observatory
-            </button>
+            </Link>
           </nav>
         )}
 
@@ -162,7 +166,9 @@ export function Header({
 
         {clerkEnabled && (
           <div className="clerk-user-wrap">
-            {signedIn ? (
+            {!authLoaded ? (
+              <span className="clerk-avatar-skeleton" aria-label="Loading account" />
+            ) : signedIn ? (
               <UserButton />
             ) : (
               <SignInButton mode="modal">

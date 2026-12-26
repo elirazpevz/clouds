@@ -27,6 +27,7 @@ describe("AureliaAppInner", () => {
   let confirmSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
+    window.history.replaceState({}, "", "/");
     photosDb = structuredClone(MOCK_PHOTOS);
     confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
 
@@ -130,11 +131,12 @@ describe("AureliaAppInner", () => {
   });
 
   afterEach(() => {
+    window.history.replaceState({}, "", "/");
     vi.unstubAllGlobals();
     confirmSpy.mockRestore();
   });
 
-  it("renders the auth gate when signed out and hides gallery controls", () => {
+  it("renders the auth gate when signed out and hides gallery controls", async () => {
     render(
       <AureliaAppInner
         clerkEnabled={true}
@@ -143,7 +145,7 @@ describe("AureliaAppInner", () => {
       />
     );
 
-    expect(screen.getByText(/your private sanctuary of clouds/i)).toBeInTheDocument();
+    expect(await screen.findByText(/your private sanctuary of clouds/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Begin Your Sky Journal" })).toBeInTheDocument();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
   });
@@ -453,7 +455,24 @@ describe("AureliaAppInner", () => {
     expect(screen.queryByText("Apricot Evening Drift")).not.toBeInTheDocument();
   });
 
-  it("switches smoothly between Sky Journal and Observatory", async () => {
+  it("shows loading card instead of unauthenticated gate while auth is loading", async () => {
+    render(
+      <AureliaAppInner
+        clerkEnabled={true}
+        authLoaded={false}
+        signedIn={false}
+        getToken={async () => null}
+        initialPath="/"
+      />
+    );
+
+    expect(await screen.findByText("Preparing your sky sanctuary…")).toBeInTheDocument();
+    expect(screen.queryByText(/your private sanctuary of clouds/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Begin Your Sky Journal" })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/photos"))).toBe(false);
+  });
+
+  it("switches smoothly between Sky Journal (/) and Observatory (/observatory) with history support", async () => {
     const user = userEvent.setup();
     render(
       <AureliaAppInner clerkEnabled={true} signedIn={true} getToken={async () => "test-token"} />
@@ -463,13 +482,37 @@ describe("AureliaAppInner", () => {
     expect(screen.getByRole("button", { name: /upload skies/i })).toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/search skies/i)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /Observatory/i }));
+    await user.click(screen.getByRole("link", { name: /Observatory/i }));
+    await waitFor(() => expect(window.location.pathname).toBe("/observatory"));
     expect(await screen.findByText("A calm journey to read the sky")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /upload skies/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Sky Journal" }));
+    // Browser Back
+    window.history.back();
+    await waitFor(() => expect(window.location.pathname).toBe("/"));
+    expect(await screen.findByText("Apricot Evening Drift")).toBeInTheDocument();
+
+    // Link navigation back to Observatory and then Sky Journal
+    await user.click(screen.getByRole("link", { name: /Observatory/i }));
+    await waitFor(() => expect(window.location.pathname).toBe("/observatory"));
+    await user.click(screen.getByRole("link", { name: "Sky Journal" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/"));
     expect(await screen.findByText("Apricot Evening Drift")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /upload skies/i })).toBeInTheDocument();
+  });
+
+  it("opens directly in The Observatory when loaded at /observatory", async () => {
+    render(
+      <AureliaAppInner
+        clerkEnabled={true}
+        signedIn={true}
+        getToken={async () => "test-token"}
+        initialPath="/observatory"
+      />
+    );
+
+    expect(await screen.findByText("A calm journey to read the sky")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Observatory/i })).toHaveAttribute("aria-current", "page");
   });
 });

@@ -110,3 +110,5 @@ Object.defineProperty(URL, "revokeObjectURL", {
   configurable: true,
   value: vi.fn(),
 });
+
+window.scrollTo = vi.fn();

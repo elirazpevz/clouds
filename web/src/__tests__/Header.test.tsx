@@ -1,3 +1,10 @@
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -22,7 +29,10 @@ const BASE_SKY: SkyState = {
   nightFactor: 0.1,
 };
 
-function renderHeader(overrides: Partial<Parameters<typeof Header>[0]> = {}) {
+function renderHeader(
+  overrides: Partial<Parameters<typeof Header>[0]> = {},
+  initialPath = "/"
+) {
   const props: Parameters<typeof Header>[0] = {
     skyState: BASE_SKY,
     onSelectHour: vi.fn(),
@@ -30,7 +40,33 @@ function renderHeader(overrides: Partial<Parameters<typeof Header>[0]> = {}) {
     signedIn: true,
     ...overrides,
   };
-  return { ...render(<Header {...props} />), props };
+
+  let currentProps = props;
+  const rootRoute = createRootRoute({
+    component: () => <Header {...currentProps} />,
+  });
+  const indexRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/",
+    component: () => null,
+  });
+  const observatoryRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/observatory",
+    component: () => null,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([indexRoute, observatoryRoute]),
+    history: createMemoryHistory({ initialEntries: [initialPath] }),
+  });
+
+  const view = render(<RouterProvider router={router} />);
+  const rerenderHeader = (nextProps: Parameters<typeof Header>[0]) => {
+    currentProps = nextProps;
+    view.rerender(<RouterProvider router={router} />);
+  };
+
+  return { ...view, rerenderHeader, props, router };
 }
 
 describe("Header", () => {
@@ -38,7 +74,7 @@ describe("Header", () => {
     const user = userEvent.setup();
     renderHeader();
 
-    const trigger = screen.getByRole("button", { name: /sunset · 17:54/i });
+    const trigger = await screen.findByRole("button", { name: /sunset · 17:54/i });
     expect(screen.queryByRole("dialog", { name: /preview time of day/i })).not.toBeInTheDocument();
 
     // Open
@@ -60,7 +96,7 @@ describe("Header", () => {
     const user = userEvent.setup();
     const { props } = renderHeader();
 
-    await user.click(screen.getByRole("button", { name: /sunset · 17:54/i }));
+    await user.click(await screen.findByRole("button", { name: /sunset · 17:54/i }));
 
     const presets: [string, number | null][] = [
       ["Sunrise", 6.5],
@@ -82,7 +118,7 @@ describe("Header", () => {
     const user = userEvent.setup();
     const { props } = renderHeader();
 
-    await user.click(screen.getByRole("button", { name: /sunset · 17:54/i }));
+    await user.click(await screen.findByRole("button", { name: /sunset · 17:54/i }));
     const slider = screen.getByRole("slider");
     fireEvent.change(slider, { target: { value: "8.2" } });
 
@@ -90,32 +126,39 @@ describe("Header", () => {
     expect(screen.getByRole("button", { name: "Live" })).not.toHaveClass("active");
   });
 
-  it("renders Clerk Sign In button when signed out and UserButton when signed in", () => {
-    const { rerender, props } = renderHeader({ clerkEnabled: true, signedIn: false });
-    expect(screen.getByTestId("clerk-signin-button")).toBeInTheDocument();
+  it("renders Clerk Sign In button when signed out and UserButton when signed in", async () => {
+    const first = renderHeader({ clerkEnabled: true, signedIn: false });
+    expect(await screen.findByTestId("clerk-signin-button")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
     expect(screen.queryByTestId("clerk-user-button")).not.toBeInTheDocument();
+    first.unmount();
 
-    rerender(<Header {...props} clerkEnabled={true} signedIn={true} />);
-    expect(screen.getByTestId("clerk-user-button")).toBeInTheDocument();
+    renderHeader({ clerkEnabled: true, signedIn: true });
+    expect(await screen.findByTestId("clerk-user-button")).toBeInTheDocument();
     expect(screen.queryByTestId("clerk-signin-button")).not.toBeInTheDocument();
   });
 
-  it("keeps header controls steady when switching between Sky Journal and Observatory", async () => {
+  it("navigates between Sky Journal and Observatory with TanStack Router links", async () => {
     const user = userEvent.setup();
-    const onSectionChange = vi.fn();
-    const { rerender, props } = renderHeader({
-      activeSection: "journal",
-      onSectionChange,
-    });
+    const { router } = renderHeader({ signedIn: true }, "/");
 
+    const journalLink = await screen.findByRole("link", { name: "Sky Journal" });
+    const obsLink = screen.getByRole("link", { name: /Observatory/i });
+    expect(journalLink).toHaveAttribute("href", "/");
+    expect(journalLink).toHaveAttribute("aria-current", "page");
+    expect(obsLink).toHaveAttribute("href", "/observatory");
     expect(screen.queryByRole("button", { name: /upload skies/i })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Observatory/i }));
-    expect(onSectionChange).toHaveBeenCalledWith("observatory");
 
-    rerender(<Header {...props} activeSection="observatory" onSectionChange={onSectionChange} />);
-    expect(screen.queryByRole("button", { name: /upload skies/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Observatory/i })).toHaveAttribute("aria-current", "page");
+    await user.click(obsLink);
+    expect(router.state.location.pathname).toBe("/observatory");
+    expect(screen.getByRole("link", { name: /Observatory/i })).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId("clerk-user-button")).toBeInTheDocument();
+  });
+
+  it("shows loading skeletons instead of Sign In while Clerk is initializing", async () => {
+    renderHeader({ clerkEnabled: true, authLoaded: false, signedIn: false });
+    expect(await screen.findByLabelText("Loading account")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign In" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("clerk-user-button")).not.toBeInTheDocument();
   });
 });
