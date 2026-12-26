@@ -3,6 +3,9 @@ export interface CloudCatalogEntry {
   code: string;
   name: string;
   latin: string;
+  latin_explanation?: string;
+  visual_description?: string;
+  visual_cues?: string[];
   altitude_band: string;
   altitude_range: string;
   summary: string;
@@ -90,6 +93,9 @@ export interface ObservatoryLevel {
   focus_cloud_id: number;
   cloud_name: string;
   latin: string;
+  latin_explanation?: string;
+  visual_description?: string;
+  visual_cues?: string[];
   altitude_band: string;
   altitude_range: string;
   tagline: string;
@@ -163,9 +169,13 @@ export interface ObservatorySession {
     focus_cloud_id: number;
     cloud_name: string;
     latin: string;
+    latin_explanation: string;
+    visual_description: string;
+    visual_cues: string[];
     altitude_band: string;
     altitude_range: string;
     summary: string;
+    formation: string;
     sky_tip: string;
     weather_signal: string;
     tagline: string;

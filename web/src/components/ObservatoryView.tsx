@@ -15,6 +15,7 @@ import type {
   ObservatorySession,
   ObservatoryState,
 } from "../lib/types";
+import { CloudDiagram } from "./CloudDiagram";
 import { PatternSwatch } from "./PatternSwatch";
 
 interface Props {
@@ -199,7 +200,7 @@ export function ObservatoryView({ getToken, onToast }: Props) {
   // Level session state
   const [session, setSession] = useState<ObservatorySession | null>(null);
   const [qIndex, setQIndex] = useState(0);
-  const [hintOpen, setHintOpen] = useState(false);
+  const [studyRefOpen, setStudyRefOpen] = useState(false);
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
   const [results, setResults] = useState<{ cloud_id: number; correct: boolean }[]>([]);
   const [completion, setCompletion] = useState<LevelCompleteResponse | null>(null);
@@ -209,7 +210,6 @@ export function ObservatoryView({ getToken, onToast }: Props) {
   const [endlessQ, setEndlessQ] = useState<EndlessQuestion | null>(null);
   const [endlessMode, setEndlessMode] = useState<EndlessChoiceMode>("4");
   const [endlessFeedback, setEndlessFeedback] = useState<AnswerFeedback | null>(null);
-  const [endlessHintOpen, setEndlessHintOpen] = useState(false);
   const recentEndlessIdsRef = useRef<string[]>([]);
 
   const loadState = useCallback(async () => {
@@ -250,7 +250,7 @@ export function ObservatoryView({ getToken, onToast }: Props) {
       setQIndex(0);
       setResults([]);
       setFeedback(null);
-      setHintOpen(false);
+      setStudyRefOpen(false);
       setCompletion(null);
       setRoundScore(0);
       setSubView("briefing");
@@ -286,7 +286,7 @@ export function ObservatoryView({ getToken, onToast }: Props) {
     if (qIndex + 1 < session.questions.length) {
       setQIndex((i) => i + 1);
       setFeedback(null);
-      setHintOpen(false);
+      setStudyRefOpen(false);
       return;
     }
 
@@ -316,7 +316,6 @@ export function ObservatoryView({ getToken, onToast }: Props) {
   const loadNextEndless = useCallback(async () => {
     setBusy(true);
     setEndlessFeedback(null);
-    setEndlessHintOpen(false);
     try {
       const q = await fetchEndlessQuestion(getToken, recentEndlessIdsRef.current);
       setEndlessQ(q);
@@ -390,26 +389,61 @@ export function ObservatoryView({ getToken, onToast }: Props) {
         </button>
 
         <section className="obs-briefing-card">
-          <span className="auth-badge">✦ Level {lv.order} &middot; {lv.altitude_band} Sky</span>
+          <div className="obs-briefing-top">
+            <span className="auth-badge">✦ Level {lv.order} &middot; {lv.altitude_band} Sky</span>
+            <span className="obs-elevation-pill">{lv.altitude_range}</span>
+          </div>
+
           <div className="obs-briefing-head">
             <PatternSwatch classId={lv.focus_cloud_id} className="obs-briefing-swatch" size={96} />
             <div>
               <h2>{lv.cloud_name}</h2>
-              <p className="obs-latin">“{lv.latin}” &middot; {lv.altitude_range}</p>
+              <p className="obs-latin">“{lv.latin}”</p>
             </div>
           </div>
 
-          <p className="obs-briefing-summary">{lv.summary}</p>
+          <CloudDiagram cloudId={lv.focus_cloud_id} />
 
-          <div className="obs-briefing-grid">
-            <div className="obs-tip-box">
-              <strong>Spotting clue</strong>
-              <p>{lv.sky_tip}</p>
-            </div>
-            <div className="obs-tip-box">
-              <strong>Weather mood</strong>
+          <div className="obs-guide-grid">
+            <article className="obs-guide-card">
+              <div className="obs-guide-eyebrow">
+                <span className="gold-flourish" aria-hidden="true">✦</span>
+                <strong>Latin Name Explained</strong>
+              </div>
+              <p>{lv.latin_explanation}</p>
+            </article>
+
+            <article className="obs-guide-card">
+              <div className="obs-guide-eyebrow">
+                <span className="gold-flourish" aria-hidden="true">✦</span>
+                <strong>What It Looks Like</strong>
+              </div>
+              <p>{lv.visual_description}</p>
+              {lv.visual_cues?.length > 0 && (
+                <div className="obs-cues-row">
+                  {lv.visual_cues.map((cue) => (
+                    <span key={cue} className="obs-cue-pill">{cue}</span>
+                  ))}
+                </div>
+              )}
+            </article>
+
+            <article className="obs-guide-card">
+              <div className="obs-guide-eyebrow">
+                <span className="gold-flourish" aria-hidden="true">✦</span>
+                <strong>How &amp; Where It Forms</strong>
+              </div>
+              <p>{lv.formation}</p>
+            </article>
+
+            <article className="obs-guide-card">
+              <div className="obs-guide-eyebrow">
+                <span className="gold-flourish" aria-hidden="true">✦</span>
+                <strong>What It Reveals About Weather</strong>
+              </div>
               <p>{lv.weather_signal}</p>
-            </div>
+              <p className="obs-guide-tip"><em>Sky note:</em> {lv.sky_tip}</p>
+            </article>
           </div>
 
           <p className="obs-gentle-note">
@@ -462,16 +496,27 @@ export function ObservatoryView({ getToken, onToast }: Props) {
 
             {!feedback && (
               <div className="obs-hint-row">
-                {hintOpen ? (
-                  <p className="obs-hint-box">✦ {question.hint}</p>
-                ) : (
+                <div className="obs-helper-actions">
                   <button
                     type="button"
-                    className="obs-hint-btn"
-                    onClick={() => setHintOpen(true)}
+                    className={`obs-hint-btn ${studyRefOpen ? "active" : ""}`}
+                    onClick={() => setStudyRefOpen((v) => !v)}
                   >
-                    ✦ Whisper a clue
+                    {studyRefOpen ? `Hide ${session.level.cloud_name} Sketch` : `✦ Study Guide`}
                   </button>
+                </div>
+
+                {studyRefOpen && (
+                  <div className="obs-study-ref-panel">
+                    <CloudDiagram cloudId={session.level.focus_cloud_id} compact />
+                    {session.level.visual_cues?.length > 0 && (
+                      <div className="obs-cues-row">
+                        {session.level.visual_cues.map((cue) => (
+                          <span key={cue} className="obs-cue-pill">{cue}</span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             )}
@@ -660,22 +705,6 @@ export function ObservatoryView({ getToken, onToast }: Props) {
 
             <div className="obs-question-panel">
               <h2 className="obs-prompt">{endlessQ.prompt}</h2>
-
-              {!endlessFeedback && (
-                <div className="obs-hint-row">
-                  {endlessHintOpen ? (
-                    <p className="obs-hint-box">✦ {endlessQ.hint}</p>
-                  ) : (
-                    <button
-                      type="button"
-                      className="obs-hint-btn"
-                      onClick={() => setEndlessHintOpen(true)}
-                    >
-                      ✦ Whisper a clue
-                    </button>
-                  )}
-                </div>
-              )}
 
               <div className={`obs-options-grid ${endlessMode === "all" ? "all-grid" : "multi"}`}>
                 {options.map((opt) => {

@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CloudDiagram } from "../components/CloudDiagram";
 import { ObservatoryView } from "../components/ObservatoryView";
 import type {
   EndlessQuestion,
@@ -89,9 +90,13 @@ const MOCK_SESSION: ObservatorySession = {
     focus_cloud_id: 1,
     cloud_name: "Cumulus",
     latin: "Heap or pile",
+    latin_explanation: "From the Latin cumulus, meaning heap or pile stacked upward.",
+    visual_description: "Bright white puffs with sharp domes and flat horizontal bases.",
+    visual_cues: ["Flat level base", "Crisp cotton domes", "Clear blue gaps"],
     altitude_band: "Low",
     altitude_range: "0.5–2 km",
     summary: "Sculpted flat-based puffs drifting across bright skies.",
+    formation: "Rising warm air thermals cool to the dew point at a uniform height.",
     sky_tip: "Look for flat bases and cotton-like tops.",
     weather_signal: "Usually calm fair weather.",
     tagline: "Soft flat-based puffs",
@@ -222,17 +227,29 @@ describe("ObservatoryView", () => {
     render(<ObservatoryView getToken={async () => "tok"} onToast={vi.fn()} />);
     await screen.findByText("A calm journey to read the sky");
 
-    // Enter briefing
+    // Enter briefing and verify enriched field-guide sections + diagram
     await user.click(screen.getByRole("button", { name: /Begin with Cumulus/i }));
     expect(await screen.findByText("Begin Study →")).toBeInTheDocument();
+    expect(screen.getByTestId("cloud-diagram-1")).toBeInTheDocument();
+    expect(screen.getByText("Latin Name Explained")).toBeInTheDocument();
+    expect(screen.getByText("What It Looks Like")).toBeInTheDocument();
+    expect(screen.getByText("How & Where It Forms")).toBeInTheDocument();
+    expect(screen.getByText("What It Reveals About Weather")).toBeInTheDocument();
+    expect(screen.getByText("Flat level base")).toBeInTheDocument();
+    expect(screen.getByText("Crisp cotton domes")).toBeInTheDocument();
 
     // Start questions
     await user.click(screen.getByRole("button", { name: "Begin Study →" }));
     expect(await screen.findByText("Is this Cumulus?")).toBeInTheDocument();
 
-    // Whisper a clue
-    await user.click(screen.getByRole("button", { name: /Whisper a clue/i }));
-    expect(screen.getByText(/Flat bases and bright cotton tops/i)).toBeInTheDocument();
+    // Toggle Study Guide sketch drawer without revealing answer
+    await user.click(screen.getByRole("button", { name: /Study Guide/i }));
+    expect(screen.getByTestId("cloud-diagram-1")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Hide Cumulus Sketch/i }));
+    expect(screen.queryByTestId("cloud-diagram-1")).not.toBeInTheDocument();
+
+    // Hint button is removed; Study Guide diagram toggle remains
+    expect(screen.queryByRole("button", { name: /Whisper a clue/i })).not.toBeInTheDocument();
 
     // Answer question 1 (Yes)
     await user.click(screen.getByRole("button", { name: "Yes, it's Cumulus" }));
@@ -305,5 +322,18 @@ describe("ObservatoryView", () => {
       expect(screen.getByText(/Accuracy: 100%/i)).toBeInTheDocument();
     });
     expect(screen.getByRole("button", { name: "Next Random Sky →" })).toBeInTheDocument();
+  });
+
+  it("renders a unique sketchbook CloudDiagram for all 11 cloud types", () => {
+    const { container } = render(
+      <div>
+        {Array.from({ length: 11 }, (_, idx) => (
+          <CloudDiagram key={idx + 1} cloudId={idx + 1} />
+        ))}
+      </div>
+    );
+    for (let id = 1; id <= 11; id++) {
+      expect(container.querySelector(`[data-testid="cloud-diagram-${id}"]`)).toBeInTheDocument();
+    }
   });
 });

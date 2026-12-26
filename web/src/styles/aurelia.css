@@ -3134,16 +3134,341 @@ html, body {
 /* Briefing & Complete Cards */
 .obs-briefing-card,
 .obs-complete-card {
-  max-width: 720px;
+  max-width: 860px;
   width: 100%;
   margin: 0 auto;
-  padding: 36px 36px 32px;
+  padding: 34px 36px 32px;
   border-radius: var(--radius-xl);
   background: var(--blush-card-strong);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--gold-border-strong);
   box-shadow: var(--shadow-soft);
+}
+
+.obs-complete-card {
+  max-width: 720px;
+}
+
+.obs-briefing-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.obs-elevation-pill {
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--gold-border);
+  background: rgba(255, 253, 250, 0.72);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.obs-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.obs-guide-card {
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: rgba(255, 252, 248, 0.76);
+  border: 1px solid var(--gold-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.obs-guide-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  color: var(--gold-deep);
+}
+
+.obs-guide-card p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.56;
+  color: var(--ink-soft);
+}
+
+.obs-guide-tip {
+  margin-top: 4px !important;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(201, 161, 86, 0.3);
+  font-size: 0.81rem !important;
+  color: var(--ink-muted) !important;
+}
+
+.obs-guide-tip em {
+  color: var(--gold-deep);
+  font-style: normal;
+  font-weight: 600;
+}
+
+.obs-cues-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.obs-cue-pill {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--gold-soft-bg);
+  border: 1px solid var(--gold-border);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--gold-deep);
+}
+
+.obs-helper-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.obs-hint-btn.active {
+  border-style: solid;
+  border-color: var(--gold);
+  background: var(--blush-card-strong);
+}
+
+.obs-study-ref-panel {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 18px;
+  background: rgba(255, 251, 245, 0.75);
+  border: 1px solid var(--gold-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: toastIn 0.2s ease;
+}
+
+/* Hand-Drawn Sketchbook Cloud Diagram Frame */
+.cloud-diagram-frame {
+  margin: 20px 0 0;
+  padding: 14px 16px 12px;
+  border-radius: 20px;
+  background:
+    linear-gradient(rgba(201, 161, 86, 0.06) 1px, transparent 1px),
+    linear-gradient(165deg, #fffdf9 0%, #fbf3e8 100%);
+  background-size: 100% 24px, 100% 100%;
+  border: 1.5px solid var(--gold-border-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 24px rgba(132, 92, 108, 0.09);
+}
+
+.cloud-diagram-frame.is-compact {
+  margin: 0;
+  padding: 8px 10px 8px;
+  border-radius: 14px;
+}
+
+.cloud-diagram-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.cloud-diagram-caption {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.96rem;
+  color: var(--ink-soft);
+}
+
+.diagram-band {
+  fill: rgba(201, 161, 86, 0.03);
+  stroke: rgba(201, 161, 86, 0.2);
+  stroke-dasharray: 4 5;
+  stroke-width: 1;
+}
+
+.diagram-band.active {
+  fill: rgba(168, 206, 238, 0.16);
+  stroke: rgba(201, 161, 86, 0.48);
+  stroke-dasharray: none;
+}
+
+.diagram-band-label {
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  fill: rgba(140, 120, 134, 0.55);
+}
+
+.diagram-band-label.active {
+  fill: var(--gold-deep);
+}
+
+.diagram-band-sub {
+  font-family: var(--font-body);
+  font-size: 8px;
+  fill: rgba(140, 120, 134, 0.55);
+}
+
+.sketch-horizon {
+  fill: none;
+  stroke: rgba(132, 108, 96, 0.5);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.sketch-fill-main {
+  fill: #fffdf9;
+}
+
+.sketch-fill-soft {
+  fill: rgba(255, 252, 248, 0.78);
+}
+
+.sketch-fill-veil {
+  fill: rgba(246, 240, 252, 0.56);
+}
+
+.sketch-fill-veil-mid {
+  fill: rgba(208, 214, 228, 0.62);
+}
+
+.sketch-fill-storm {
+  fill: rgba(144, 140, 166, 0.72);
+}
+
+.sketch-fill-storm-tower {
+  fill: rgba(226, 222, 232, 0.9);
+}
+
+.sketch-shade {
+  fill: rgba(166, 152, 174, 0.34);
+}
+
+.sketch-shade-deep {
+  fill: rgba(98, 90, 118, 0.58);
+}
+
+.sketch-shade-line {
+  fill: none;
+  stroke: rgba(134, 118, 144, 0.5);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.sketch-ink {
+  fill: none;
+  stroke: #4c3b4c;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.sketch-ink-fine {
+  fill: none;
+  stroke: #5c495c;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+}
+
+.sketch-hatch {
+  fill: none;
+  stroke: rgba(102, 84, 104, 0.42);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.sketch-arrow {
+  fill: none;
+  stroke: #a67838;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sketch-limit {
+  fill: none;
+  stroke: rgba(166, 120, 56, 0.55);
+  stroke-width: 1.2;
+  stroke-dasharray: 5 5;
+}
+
+.sketch-sun {
+  fill: #f9db97;
+  stroke: #c99640;
+  stroke-width: 1.4;
+}
+
+.sketch-sun-dim {
+  fill: rgba(248, 236, 204, 0.72);
+  stroke: rgba(180, 158, 122, 0.65);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+}
+
+.sketch-halo {
+  fill: none;
+  stroke: rgba(224, 178, 92, 0.7);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+
+.sketch-pearl {
+  fill: rgba(255, 253, 249, 0.92);
+  stroke: rgba(88, 70, 92, 0.55);
+  stroke-width: 1;
+}
+
+.sketch-rain {
+  stroke: rgba(108, 118, 150, 0.62);
+  stroke-width: 1.3;
+  stroke-dasharray: 5 4;
+  stroke-linecap: round;
+}
+
+.sketch-bolt {
+  fill: #e8b84b;
+  stroke: #8c6018;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.sketch-contrail-line {
+  fill: none;
+  stroke: #fffdf9;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 1px rgba(76, 59, 76, 0.65));
+}
+
+.sketch-plane {
+  fill: none;
+  stroke: #4c3b4c;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sketch-note {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 11px;
+  fill: #6c4c38;
 }
 
 .obs-briefing-head {
@@ -3627,6 +3952,68 @@ html, body {
   background: linear-gradient(135deg, rgba(74, 50, 68, 0.92), rgba(48, 41, 69, 0.92));
 }
 
+:root[data-sky-dark="true"] .obs-guide-card,
+:root[data-sky-dark="true"] .obs-elevation-pill,
+:root[data-sky-dark="true"] .obs-study-ref-panel {
+  background: rgba(34, 29, 50, 0.78);
+}
+
+:root[data-sky-dark="true"] .obs-cue-pill {
+  color: var(--gold-light);
+}
+
+:root[data-sky-dark="true"] .cloud-diagram-frame {
+  background:
+    linear-gradient(rgba(224, 190, 114, 0.06) 1px, transparent 1px),
+    linear-gradient(165deg, rgba(44, 38, 62, 0.96) 0%, rgba(34, 28, 50, 0.96) 100%);
+  background-size: 100% 24px, 100% 100%;
+}
+
+:root[data-sky-dark="true"] .diagram-band.active {
+  fill: rgba(164, 148, 212, 0.16);
+}
+
+:root[data-sky-dark="true"] .sketch-ink,
+:root[data-sky-dark="true"] .sketch-ink-fine,
+:root[data-sky-dark="true"] .sketch-plane {
+  stroke: #efe6f5;
+}
+
+:root[data-sky-dark="true"] .sketch-fill-main,
+:root[data-sky-dark="true"] .sketch-pearl {
+  fill: rgba(235, 224, 244, 0.24);
+}
+
+:root[data-sky-dark="true"] .sketch-fill-soft {
+  fill: rgba(235, 224, 244, 0.16);
+}
+
+:root[data-sky-dark="true"] .sketch-fill-storm-tower {
+  fill: rgba(188, 178, 208, 0.34);
+}
+
+:root[data-sky-dark="true"] .sketch-arrow {
+  stroke: var(--gold-light);
+}
+
+:root[data-sky-dark="true"] .sketch-note {
+  fill: var(--gold-light);
+}
+
+:root[data-sky-dark="true"] .sketch-hatch,
+:root[data-sky-dark="true"] .sketch-horizon {
+  stroke: rgba(224, 210, 236, 0.42);
+}
+
+:root[data-sky-dark="true"] .diagram-band-label,
+:root[data-sky-dark="true"] .diagram-band-sub {
+  fill: rgba(210, 196, 226, 0.62);
+}
+
+:root[data-sky-dark="true"] .diagram-band-label.active {
+  fill: var(--gold-light);
+}
+
 @media (max-width: 960px) {
   .obs-hero,
   .obs-stage-card {
@@ -3704,6 +4091,7 @@ html, body {
     font-size: 1.85rem;
   }
   .obs-briefing-grid,
+  .obs-guide-grid,
   .obs-options-grid.multi,
   .obs-options-grid.all-grid {
     grid-template-columns: 1fr;
