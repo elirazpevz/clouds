@@ -251,6 +251,16 @@ html, body {
   cursor: pointer;
 }
 
+.scrubber-wrap input[type="range"]:focus {
+  outline: none;
+}
+
+.scrubber-wrap input[type="range"]:focus-visible {
+  outline: none;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 2px var(--gold-border-strong);
+}
+
 .scrubber-ticks {
   display: flex;
   justify-content: space-between;
@@ -281,6 +291,8 @@ html, body {
 
 /* Header */
 .site-header {
+  position: relative;
+  z-index: 40;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -393,6 +405,8 @@ html, body {
 
 /* Controls & Organization Bar */
 .controls-bar {
+  position: relative;
+  z-index: 10;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
