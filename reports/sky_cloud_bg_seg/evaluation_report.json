@@ -1,0 +1,78 @@
+{
+  "generated_at_utc": "2026-12-25T20:56:57+00:00",
+  "elapsed_seconds": 332.6,
+  "ccsn_train_frames": 48,
+  "swim_replay_pool": 774,
+  "history": [
+    {
+      "epoch": 1,
+      "loss": 0.4847,
+      "seconds": 33.3
+    },
+    {
+      "epoch": 2,
+      "loss": 0.2879,
+      "seconds": 27.1
+    },
+    {
+      "epoch": 3,
+      "loss": 0.1775,
+      "seconds": 27.1
+    },
+    {
+      "epoch": 4,
+      "loss": 0.1344,
+      "seconds": 27.3
+    },
+    {
+      "epoch": 5,
+      "loss": 0.1097,
+      "seconds": 27.1
+    },
+    {
+      "epoch": 6,
+      "loss": 0.1068,
+      "seconds": 27.3
+    },
+    {
+      "epoch": 7,
+      "loss": 0.0992,
+      "seconds": 27.2
+    },
+    {
+      "epoch": 8,
+      "loss": 0.0929,
+      "seconds": 27.4
+    },
+    {
+      "epoch": 9,
+      "loss": 0.0898,
+      "seconds": 27.0
+    },
+    {
+      "epoch": 10,
+      "loss": 0.0869,
+      "seconds": 27.2
+    },
+    {
+      "epoch": 11,
+      "loss": 0.0842,
+      "seconds": 27.4
+    },
+    {
+      "epoch": 12,
+      "loss": 0.084,
+      "seconds": 27.2
+    }
+  ],
+  "golden_holdout_metrics": {
+    "count": 33,
+    "miou_3class": 0.7302,
+    "sky_iou": 0.7558,
+    "cloud_iou": 0.8319,
+    "background_iou": 0.6029,
+    "miou_sky_cloud_bg_ignored": 0.8278,
+    "pixel_acc_3class": 0.8794
+  },
+  "checkpoint": "models/sky_cloud_bg_seg/best_model.pt"
+}

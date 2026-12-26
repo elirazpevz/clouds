@@ -1,0 +1,216 @@
+{
+  "generated_at_utc": "2026-12-25T12:19:11+00:00",
+  "swim_root": "data/raw/SWIMxxx/extracted",
+  "elapsed_seconds": 58.46,
+  "swinyseg_overlap": {
+    "total_images": 6768,
+    "unique_base_ids": 1128,
+    "copies_per_base_id": {
+      "6": 1128
+    },
+    "day_matches_sampled": 51,
+    "day_mean_mae_vs_swimseg": 0.899,
+    "day_max_mae_vs_swimseg": 1.087,
+    "night_matches_sampled": 23,
+    "night_mean_mae_vs_swinseg": 0.877,
+    "night_max_mae_vs_swinseg": 1.089
+  },
+  "subsets": [
+    {
+      "label": "SWIMSEG (day)",
+      "count": 1013,
+      "corrupted": [],
+      "size_mismatches": [],
+      "exact_md5_dups": 3,
+      "img_modes": {
+        "RGB": 1013
+      },
+      "msk_modes": {
+        "L": 1013
+      },
+      "resolutions": {
+        "600x600": 1013
+      },
+      "non_binary_masks": 0,
+      "unique_dates": 17,
+      "date_counts": {
+        "20131023": 19,
+        "20131119": 44,
+        "20140327": 50,
+        "20140428": 21,
+        "20140520": 47,
+        "20140620": 67,
+        "20140623": 19,
+        "20140624": 11,
+        "20140625": 164,
+        "20140626": 35,
+        "20140821": 2,
+        "20140929": 7,
+        "20150227": 57,
+        "20150429": 274,
+        "20150529": 94,
+        "20150630": 63,
+        "20150709": 39
+      },
+      "total_pixels": 364680000,
+      "cloud_pixel_pct": 54.52,
+      "sky_pixel_pct": 45.48,
+      "cloud_frac_p5_med_p95": [
+        0.132,
+        0.555,
+        0.917
+      ],
+      "all_sky_images_lt_0_5pct": 1,
+      "all_cloud_images_gt_99_5pct": 1,
+      "rgb_mean_01": [
+        0.4808,
+        0.5728,
+        0.6849
+      ],
+      "rgb_std_01": [
+        0.231,
+        0.1911,
+        0.1612
+      ],
+      "luma_mean": 142.31,
+      "luma_std": 38.52
+    },
+    {
+      "label": "SWINSEG (night)",
+      "count": 115,
+      "corrupted": [],
+      "size_mismatches": [],
+      "exact_md5_dups": 0,
+      "img_modes": {
+        "RGB": 115
+      },
+      "msk_modes": {
+        "L": 115
+      },
+      "resolutions": {
+        "500x500": 115
+      },
+      "non_binary_masks": 115,
+      "unique_dates": 38,
+      "date_counts": {
+        "20160110": 5,
+        "20160113": 1,
+        "20160114": 2,
+        "20160118": 2,
+        "20160122": 2,
+        "20160125": 1,
+        "20160127": 3,
+        "20160131": 3,
+        "20160204": 2,
+        "20160214": 4,
+        "20160222": 3,
+        "20160313": 3,
+        "20160315": 1,
+        "20160317": 1,
+        "20160325": 2,
+        "20160429": 2,
+        "20160506": 3,
+        "20160510": 9,
+        "20160520": 5,
+        "20160524": 1,
+        "20160527": 4,
+        "20160528": 19,
+        "20160603": 2,
+        "20160615": 8,
+        "20160708": 3,
+        "20160830": 2,
+        "20160927": 1,
+        "20161006": 1,
+        "20161009": 1,
+        "20161012": 3,
+        "20161013": 1,
+        "20161014": 1,
+        "20161020": 1,
+        "20161021": 3,
+        "20161103": 4,
+        "20161104": 1,
+        "20161120": 3,
+        "20161208": 2
+      },
+      "total_pixels": 28750000,
+      "cloud_pixel_pct": 46.66,
+      "sky_pixel_pct": 53.34,
+      "cloud_frac_p5_med_p95": [
+        0.17,
+        0.461,
+        0.714
+      ],
+      "all_sky_images_lt_0_5pct": 0,
+      "all_cloud_images_gt_99_5pct": 0,
+      "rgb_mean_01": [
+        0.4077,
+        0.3552,
+        0.3206
+      ],
+      "rgb_std_01": [
+        0.2033,
+        0.1732,
+        0.1301
+      ],
+      "luma_mean": 93.57,
+      "luma_std": 14.76
+    },
+    {
+      "label": "SHWIMSEG (HDR)",
+      "count": 52,
+      "corrupted": [],
+      "size_mismatches": [],
+      "exact_md5_dups": 1,
+      "img_modes": {
+        "RGB": 52
+      },
+      "msk_modes": {
+        "L": 52
+      },
+      "resolutions": {
+        "500x500": 52
+      },
+      "non_binary_masks": 0,
+      "unique_dates": 8,
+      "date_counts": {
+        "20150310": 10,
+        "20150904": 2,
+        "20150905": 3,
+        "20150906": 1,
+        "20160307": 9,
+        "20160509": 8,
+        "20160523": 5,
+        "20160606": 14
+      },
+      "total_pixels": 13000000,
+      "cloud_pixel_pct": 56.91,
+      "sky_pixel_pct": 43.09,
+      "cloud_frac_p5_med_p95": [
+        0.278,
+        0.583,
+        0.855
+      ],
+      "all_sky_images_lt_0_5pct": 0,
+      "all_cloud_images_gt_99_5pct": 0,
+      "rgb_mean_01": [
+        0.3659,
+        0.3819,
+        0.4149
+      ],
+      "rgb_std_01": [
+        0.2366,
+        0.2093,
+        0.1848
+      ],
+      "luma_mean": 97.12,
+      "luma_std": 9.79
+    }
+  ],
+  "missing_masks": {
+    "swimseg": [],
+    "swinseg": [],
+    "shwimseg": []
+  },
+  "swimcat_image_count": 784,
+  "shwimseg_ldr_cropped_count": 156
+}
